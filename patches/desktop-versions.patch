@@ -1,0 +1,25 @@
+diff --git a/src/applications/common/gui/RenderLoginInfoLinks.ts b/src/applications/common/gui/RenderLoginInfoLinks.ts
+--- a/src/applications/common/gui/RenderLoginInfoLinks.ts
++++ b/src/applications/common/gui/RenderLoginInfoLinks.ts
+@@ -12,6 +12,7 @@
+ export function renderInfoLinks(): Children {
+ 	const privacyPolicyLink = getPrivacyStatementLink()
+ 	const imprintLink = getImprintLink()
++	const versions = (globalThis as any).BetterTuta?.getVersionLabels?.(lang.languageTag)
+ 
+ 	return m(
+ 		".flex.col.mt-32",
+@@ -37,11 +38,11 @@
+ 			m(LanguageDropdown, { variant: "Link", deviceConfig }),
+ 		),
+ 		m(
+-			".mt-16.mb-16.center.small.full-width",
++			".mt-16.mb-16.center.small.full-width.flex.wrap.justify-center.gap-16",
+ 			{
+ 				onclick: (e: MouseEvent) => showVersionDropdown(e),
+ 			},
+-			`v${env.versionNumber}`,
++			versions ? [m("span", versions.betterTuta), m("span", versions.tuta)] : `v${env.versionNumber}`,
+ 		),
+ 	)
+ }

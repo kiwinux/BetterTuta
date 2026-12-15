@@ -1,0 +1,302 @@
+.bt-manager-host { height: 100%; container: bt-host / inline-size; }
+.bt-glyph { width: 19px; height: 19px; display: block; flex: none; }
+
+@scope (.bt-manager) to (dialog) {
+	:scope {
+		color-scheme: var(--bt-scheme, light dark);
+		--text-base: 1rem;
+		--text-secondary: .875rem;
+		--text-caption: .75rem;
+		--title-size: 1.4rem;
+		--ink: var(--bt-on-surface, CanvasText);
+		--wine: var(--bt-primary, Highlight);
+		--rose: var(--bt-primary-container, ButtonFace);
+		--muted: var(--bt-on-surface-variant, CanvasText);
+		--summary: var(--bt-on-surface-variant, CanvasText);
+		--line: var(--bt-outline-variant, ButtonBorder);
+		--paper: var(--bt-surface, Canvas);
+		--item-hover: var(--bt-state-bg-hover, ButtonFace);
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		overflow-y: auto;
+		container: installed-plugins / inline-size;
+		padding: 32px 24px 48px;
+		font-size: var(--text-base);
+		line-height: 1.428571429;
+		color: var(--ink);
+		background: var(--paper);
+	}
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	button, input, select { font: inherit; }
+	button { cursor: pointer; }
+	:scope button:is(:focus, :hover) { opacity: 1; }
+	button:disabled { cursor: not-allowed; }
+	:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+	button:focus:not(:focus-visible) { outline: none; }
+	[data-icon] { display: inline-flex; align-items: center; }
+	.page-header, .tools, .tabs, .button, .icon-button, .search-tools, .search, .repo, .environment, .title-link, .row-actions {
+		display: flex;
+		align-items: center;
+	}
+	.page-header { justify-content: space-between; flex-wrap: wrap; gap: 16px }
+	h1, h2, h3, p { margin: 0; font-weight: normal }
+	h1 { font-size: var(--title-size) }
+	.tools { gap: 8px; flex-wrap: wrap }
+	.title-link, .tabs button, .bt-menu-popup button { border: 0; background: transparent }
+	.button { justify-content: center; gap: 8px; color: var(--ink) }
+	.button .glyph { width: 20px; height: 20px }
+	.menu-anchor { position: relative }
+	.menu-anchor > button[aria-expanded=true] { background: var(--bt-state-bg-active) }
+	.bt-menu-popup {
+		position: fixed;
+		inset: auto;
+		top: anchor(bottom);
+		right: anchor(right);
+		margin: 4px 0;
+		position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+		width: max-content;
+		max-width: calc(100vw - 16px);
+		padding: 4px;
+		color: var(--ink);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		box-shadow: 0 7px 24px color-mix(in srgb, var(--bt-scrim, black) 15%, transparent);
+		max-height: min(60dvh, 420px);
+		overflow: auto;
+	}
+	.menu-anchor .bt-menu-popup { min-width: min(244px, calc(100vw - 16px)) }
+	.bt-menu-popup button { width: 100%; height: auto; min-height: 40px; padding: 8px 12px; border-radius: 4px; color: inherit; text-align: start; white-space: normal; overflow-wrap: anywhere }
+	.menu-anchor .bt-menu-popup button {
+		display: grid;
+		grid-template-columns: 19px 1fr;
+		align-items: center;
+		column-gap: 8px;
+		font-size: var(--text-base);
+	}
+	.menu-anchor .bt-menu-popup button > span:last-child { grid-column: 2 }
+	.bt-menu-popup button:not(:disabled):hover { background: var(--item-hover) }
+	.bt-menu-popup button:focus-visible { background: var(--bt-state-bg-focus) }
+	.bt-menu-popup button:not(:disabled):active { background: var(--bt-state-bg-active) }
+	.bt-menu-popup button:disabled { color: color-mix(in srgb, var(--ink) 38%, transparent) }
+	.check-slot { grid-column: 1; color: var(--wine) }
+	[aria-checked=false] .check-slot { visibility: hidden }
+	.menu-anchor .bt-menu-popup hr { border: 0; border-top: 1px solid var(--line); margin: 5px 6px }
+	.tabs { gap: 24px; border-bottom: 1px solid var(--line); margin-top: 24px; flex: none }
+	.tabs button {
+		padding: 13px 1px;
+		margin-bottom: -1px;
+		border-bottom: 3px solid transparent;
+		font-size: var(--text-base);
+		font-weight: normal;
+		color: var(--muted);
+	}
+	.tabs button[aria-selected=true] { color: var(--wine); font-weight: 600; border-color: var(--wine) }
+	.count {
+		color: var(--bt-on-primary-container, CanvasText);
+		display: inline-block;
+		margin-left: 4px;
+		padding: 1px 6px;
+		border-radius: 5px;
+		background: var(--bt-primary-container, ButtonFace);
+		font-size: var(--text-caption);
+		vertical-align: middle;
+	}
+	.bt-tab-panel { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+	.list-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100% }
+	.list-filters [data-filter], .list-filters button { max-width: 100% }
+	.clear-filters { font-size: var(--text-secondary) }
+	.search { flex: 1 1 230px; min-width: 0 }
+	.repo, .environment { gap: 7px; color: var(--muted); font-size: var(--text-secondary) }
+	.repo a { color: var(--wine); text-decoration: underline; text-underline-offset: 3px }
+	.repo .glyph { width: 16px; height: 16px }
+	.bt-list {
+		flex: 1;
+		contain: size;
+		min-height: min(8rem, 30dvh);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		overflow-y: auto;
+		scrollbar-gutter: stable;
+		scrollbar-color: var(--bt-outline, GrayText) transparent;
+		scrollbar-width: thin;
+	}
+	.status-group, .status-group > ul { list-style: none; margin: 0; padding: 0 }
+	.status-group:not([hidden]) ~ .status-group:not([hidden]) { margin-top: 16px }
+	.group-heading {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		gap: 8px;
+		padding: 8px;
+		min-height: 36px;
+		color: var(--ink);
+		background-color: var(--bt-surface-container, ButtonFace);
+		border: 0;
+		border-radius: 8px;
+		text-align: start;
+		font-size: var(--text-secondary);
+		font-weight: 600;
+	}
+	.group-heading:hover { background-color: var(--bt-surface-container-high, var(--item-hover)) }
+	.group-heading:focus-visible { outline-offset: -2px }
+	.group-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums }
+	.group-chevron { width: 16px; height: 16px; color: var(--muted) }
+	.group-heading[aria-expanded=false] .group-chevron { transform: rotate(-90deg) }
+	.group-heading[aria-expanded=false]:dir(rtl) .group-chevron { transform: rotate(90deg) }
+
+	.title-link {
+		padding: 0;
+		width: fit-content;
+		max-width: 100%;
+		gap: 3px;
+		text-align: left;
+		color: var(--ink);
+		font-size: var(--text-base);
+		font-weight: 600;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+	}
+	.title-link .glyph { width: 14px; height: 14px }
+	.title-link:hover, a:hover { text-decoration: underline }
+	.plugin p { margin: 3px 0; font-size: var(--text-secondary); color: var(--summary); overflow-wrap: anywhere }
+	.plugin .metadata, .installed-state, .caption { color: var(--muted); font-size: var(--text-caption); line-height: 1.2 }
+	.version, .metadata { font-variant-numeric: tabular-nums }
+
+	.list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 12px }
+	.search-tools { flex: 1 1 230px; min-width: 0; margin: 0 }
+	.installed-counts, .repo { margin-inline-start: 8px }
+	.plugin {
+		display: grid;
+		align-items: center;
+		border-bottom: 1px solid var(--line);
+		grid-template-columns: 24px minmax(0, var(--name-column, min(32%, 308px))) minmax(0, 1fr) auto;
+		min-height: 56px;
+		padding: 0 8px;
+		gap: 0 16px;
+		background: var(--paper);
+	}
+	.plugin-icon { display: grid; place-items: center; width: 24px; height: 24px; align-self: center; background: transparent; color: var(--muted) }
+	.plugin-icon img, .plugin-icon .glyph { width: 20px; height: 20px; object-fit: contain }
+
+	.title-link > span:first-child, .summary, .metadata { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+	.plugin .metadata { display: block; line-height: 16px; min-height: 16px; margin-top: 2px }
+	.metadata > :not([hidden], :empty) ~ :not([hidden], :empty) { margin-inline-start: 8px }
+	.plugin-status, .status-reason { display: inline; font-weight: 500; padding: 0; background: transparent }
+	.plugin-status, .compatibility-warning { color: var(--bt-warning, CanvasText); font-size: var(--text-caption) }
+	.status-reason { color: var(--bt-error, CanvasText) }
+	.metadata .glyph { display: inline-block; vertical-align: -2px; width: 14px; height: 14px; margin-inline-end: 4px }
+	.row-actions { grid-column: 4; min-width: 102px; justify-content: flex-end; flex-wrap: wrap; gap: 8px }
+	[data-tab="catalog"] .plugin { --name-column: 34% }
+	[data-tab="installed"] .row-actions { min-width: 156px }
+	.row-controls { display: contents }
+	.row-progress { display: grid; gap: 5px; min-width: 78px; color: var(--wine); font-size: var(--text-secondary); animation: row-arrive 180ms ease-out }
+	.row-progress[data-phase="done"] { animation: row-leave 190ms 700ms ease-in both }
+	progress {
+		appearance: none;
+		border: 0;
+		display: block;
+		width: 100%;
+		height: 4px;
+		border-radius: 3px;
+		overflow: hidden;
+		background: var(--bt-surface-container-highest, ButtonFace);
+		color: var(--wine);
+	}
+	progress::-webkit-progress-bar { background: var(--bt-surface-container-highest, ButtonFace) }
+	progress::-webkit-progress-value { background: var(--wine); transition: width 95ms linear }
+	progress::-moz-progress-bar { background: var(--wine) }
+	@keyframes row-arrive { from { opacity: 0; transform: translateY(5px) } to { opacity: 1; transform: translateY(0) } }
+	@keyframes row-leave { from { opacity: 1; transform: translateY(0) } to { opacity: 0; transform: translateY(-4px) } }
+	.icon-button { justify-content: center; color: var(--muted) }
+	.row-options .glyph { width: 24px; height: 24px }
+	.installed-state { display: inline-flex; align-items: center; gap: 5px }
+	.installed-state .glyph { width: 16px }
+	.row-options .bt-menu-popup { min-width: min(128px, calc(100vw - 16px)) }
+	.row-options .bt-menu-popup button { display: block }
+	@media (prefers-reduced-motion: no-preference) {
+		.group-chevron { transition: transform 200ms ease-out }
+		:scope { animation: bt-manager-enter 200ms ease-out; }
+		@keyframes bt-manager-enter { from { opacity: .3; translate: 0 8px; } }
+		.bt-menu-popup {
+			opacity: 0; translate: 0 -8px;
+			transition: opacity 200ms ease-out, translate 200ms ease-out, display 200ms allow-discrete, overlay 200ms allow-discrete;
+		}
+		.bt-menu-popup:popover-open { opacity: 1; translate: 0 0; }
+		.bt-menu-popup:not(:popover-open) { interactivity: inert; }
+		@starting-style { .bt-menu-popup:popover-open { opacity: 0; translate: 0 -8px; } }
+
+		.bt-tab-panel { --bt-tab-offset: 16px; }
+		.bt-tab-panel:dir(rtl) { --bt-tab-offset: -16px; }
+		.bt-tab-panel[data-tab="catalog"] { animation: bt-tab-forward 220ms ease-out; }
+		.bt-tab-panel[data-tab="installed"] { animation: bt-tab-back 220ms ease-out; }
+		@keyframes bt-tab-forward { from { opacity: .2; translate: var(--bt-tab-offset) 0; } }
+		@keyframes bt-tab-back { from { opacity: .2; translate: calc(-1 * var(--bt-tab-offset)) 0; } }
+	}
+	.environment { flex-wrap: wrap; column-gap: 16px; margin-top: auto; padding-top: 18px; font-size: var(--text-caption); flex: none }
+	.bt-pending {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 7px 14px;
+		margin: 0 0 8px;
+		padding: 10px 13px;
+		border-radius: 6px;
+		background: var(--rose);
+		font-size: var(--text-secondary);
+	}
+	.bt-pending strong, .bt-pending-message { display: block; line-height: 1.5 }
+	.bt-pending .button { font-size: var(--text-base); min-height: 32px }
+	.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--bt-outline, GrayText) }
+	.empty { padding: 38px 4px; color: var(--muted); text-align: center }
+	.bt-error:empty, .bt-notices:empty, .summary:empty { display: none; }
+	.bt-error, .bt-notice { padding: 10px 13px; margin-bottom: 8px; border-inline-start: 2px solid var(--wine); overflow-wrap: anywhere; }
+	.bt-error { border-color: var(--bt-error); background: var(--bt-error-container); color: var(--bt-on-error-container); }
+	.plugin-copy { min-width: 0; }
+	.bt-job-toast {
+		position: fixed; inset: auto 0 18px; margin: 0 auto; width: max-content; max-width: calc(100% - 24px);
+		padding: 12px 16px; border: none; border-radius: 8px; color: var(--ink); background: var(--bt-surface-container-high, Canvas); box-shadow: 0 5px 18px color-mix(in srgb, var(--bt-scrim, black) 15%, transparent);
+		font-size: var(--text-base); pointer-events: none;
+	}
+	.bt-job-toast:popover-open { animation: bt-toast-enter 240ms ease-out both; }
+	.bt-job-toast.leaving:popover-open { animation: bt-toast-leave 240ms ease-in both; }
+	@keyframes bt-toast-enter { from { opacity: 0; transform: translateY(calc(100% + 18px)); } to { opacity: 1; transform: translateY(0); } }
+	@keyframes bt-toast-leave { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(calc(100% + 18px)); } }
+	.toast-count { font-variant-numeric: tabular-nums; }
+	.bt-job-toast progress { width: 100%; min-width: min(210px, 65vw); margin-top: 9px; background: var(--bt-outline, GrayText); }
+	.bt-job-toast progress::-webkit-progress-bar { background: var(--bt-outline, GrayText); }
+	.bt-job-toast progress::-webkit-progress-value { background: var(--wine); }
+	.bt-job-toast progress:indeterminate::-webkit-progress-bar {
+		background: linear-gradient(90deg, var(--bt-outline, GrayText) 25%, var(--wine) 50%, var(--bt-outline, GrayText) 75%) 0 / 200% 100%;
+		animation: zip-progress 1.2s linear infinite;
+	}
+	@keyframes zip-progress { to { background-position: 200% 0; } }
+	@media (prefers-reduced-motion: reduce) { .bt-job-toast progress:indeterminate::-webkit-progress-bar { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .bt-job-toast:popover-open, .bt-job-toast.leaving:popover-open { animation-duration: 1ms; } progress::-webkit-progress-value { transition: none; } .row-progress { animation: none; } }
+	@container installed-plugins (max-width: 580px) {
+		.page-header { align-items: flex-start; flex-direction: column; }
+		.tools { width: 100%; }
+		.tools .button { padding-inline: 9px; }
+		.menu-anchor { margin-inline-start: auto; }
+		.menu-anchor .bt-menu-popup { min-width: min(244px, 100cqi); max-width: 100cqi; }
+		.tabs { margin-top: 16px; }
+		.repo { flex-basis: 100%; }
+	}
+	@container bt-host (max-width: 600px) { :scope { padding: 16px 16px 12px; } }
+	@media (max-height: 480px) {
+		:scope { padding-block: 10px; }
+		.tabs, .list-toolbar { margin-block: 5px; }
+		.environment { padding-top: 5px; }
+	}
+	@container installed-plugins (max-width: 720px) {
+		.plugin { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px }
+		.summary { display: none }
+		.bt-tab-panel .row-actions { grid-column: 3; min-width: 0 }
+	}
+}

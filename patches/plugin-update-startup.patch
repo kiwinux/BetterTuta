@@ -1,0 +1,10 @@
+diff --git a/src/applications/common/desktop/DesktopMain.ts b/src/applications/common/desktop/DesktopMain.ts
+--- a/src/applications/common/desktop/DesktopMain.ts
++++ b/src/applications/common/desktop/DesktopMain.ts
+@@ -503,4 +503,5 @@
+-	app.on("second-instance", async (_ev, args) => {
++	app.on("second-instance", async (_ev, args, _cwd, data) => {
++		if ((data as { betterTutaUpdateProbe?: boolean })?.betterTutaUpdateProbe) return
+ 		desktopUtils.handleSecondInstance(wm, notifier, args)
+ 	})
+ 	app.on("open-url", (e, url) => {

@@ -1,0 +1,61 @@
+name: Build and test BetterTuta for Windows
+description: Build the installer and portable ZIP and run the Windows checks.
+inputs:
+  version:
+    description: BetterTuta version (major.minor.patch)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./build/tuta/.github/shared/setup-rust
+    - uses: emscripten-core/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021
+      with:
+        version: 3.1.59
+    - uses: msys2/setup-msys2@v2
+      id: msys
+      with:
+        install: make patch
+    - uses: ilammy/msvc-dev-cmd@v1
+    - name: Set native build tool paths
+      shell: pwsh
+      run: |
+        Add-Content $env:GITHUB_PATH "${{ steps.msys.outputs.msys2-location }}\usr\bin"
+        Add-Content $env:GITHUB_PATH (Split-Path -Parent (Get-Command cl.exe).Source)
+    - uses: ilammy/setup-nasm@v1
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version-file: build/tuta/.nvmrc
+    - run: npm ci
+      shell: pwsh
+    - run: npm ci
+      shell: pwsh
+      working-directory: build/tuta
+    - run: node scripts/prepare.mjs --apply-only
+      shell: pwsh
+    - run: npm test
+      shell: pwsh
+    - run: node --max-old-space-size=6144 desktop prod --custom-desktop-release --disable-minify
+      shell: pwsh
+      working-directory: build/tuta
+      env:
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+    - run: node build/tuta/node_modules/electron/install.js
+      shell: pwsh
+    - run: npm run test:app
+      shell: pwsh
+    - name: Prepare Windows release files
+      shell: pwsh
+      env:
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+      run: |
+        ./scripts/prepare-windows-release.ps1 -Version $env:BETTERTUTA_VERSION
+        Copy-Item -LiteralPath build/tuta/resources/bettertuta/revision.json -Destination build/tuta/artifacts/desktop/revision.json
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: desktop-windows-x64
+        compression-level: 0
+        path: |
+          build/tuta/artifacts/desktop/BetterTuta-${{ inputs.version }}-Windows-x64.exe
+          build/tuta/artifacts/desktop/BetterTuta-${{ inputs.version }}-Windows-x64.zip
+          build/tuta/artifacts/desktop/revision.json
+        if-no-files-found: error

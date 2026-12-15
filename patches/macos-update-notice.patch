@@ -1,0 +1,55 @@
+diff --git a/src/applications/common/native/UpdatePrompt.ts b/src/applications/common/native/UpdatePrompt.ts
+--- a/src/applications/common/native/UpdatePrompt.ts
++++ b/src/applications/common/native/UpdatePrompt.ts
+@@ -1,7 +1,7 @@
+ import m from "mithril"
+ import { lang } from "../../../ui/utils/LanguageViewModel"
+ import { ButtonType } from "../../../ui/base/Button.js"
+-import { EnvProvider } from "@tutao/app-env"
++import { EnvProvider, EnvProviderSingleton, Mode } from "@tutao/app-env"
+ import { show } from "../../../ui/base/NotificationOverlay"
+ import { SettingsFacade } from "@tutao/native-bridge/generatedIpc/types"
+ 
+@@ -21,6 +21,10 @@
+ 
+ export function updateText(key: string, values?: Record<string, string>) {
+ 	return lang.makeTranslation("betterTutaUpdate." + key, (globalThis as any).BetterTuta.appUpdateText(lang.languageTag, key, values))
++}
++
++export function macKeychainNotice(): m.Children {
++	return EnvProviderSingleton.envProvider.getMode() === Mode.Darwin ? m("p.smaller.mt-8", updateText("macKeychainNotice").text) : null
+ }
+ 
+ export function updateDownloadProgress(version: string, phase: string, received: number, total: number) {
+@@ -102,7 +106,7 @@
+ 
+ 	if (updateInfo && shownVersion !== updateInfo.version) {
+ 		shownVersion = updateInfo.version
+-		const message = { view: () => m("", updateText("available", { version: updateInfo.version }).text) }
++		const message = { view: () => m("", [m("", updateText("available", { version: updateInfo.version }).text), macKeychainNotice()]) }
+ 		show(
+ 			message,
+ 			{
+diff --git a/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts b/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
+--- a/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
++++ b/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
+@@ -5,7 +5,7 @@
+ import Stream from "mithril/stream"
+ import { Icons } from "../../../ui/base/icons/Icons"
+ 
+-import { updateText } from "../../common/native/UpdatePrompt.js"
++import { macKeychainNotice, updateText } from "../../common/native/UpdatePrompt.js"
+ 
+ export type UpdateHelpLabelAttrs = {
+ 	updateAvailable: Stream<boolean>
+@@ -86,6 +86,9 @@
+ 	}
+ 
+ 	view(vnode: Vnode<UpdateHelpLabelAttrs>): Children {
+-		return m(".flex.items-center", [this.getLabel(vnode.attrs.updateAvailable), this.getActionLink(vnode.attrs), this.getIcon()])
++		return m("", [
++			m(".flex.items-center", [this.getLabel(vnode.attrs.updateAvailable), this.getActionLink(vnode.attrs), this.getIcon()]),
++			vnode.attrs.updateAvailable() && macKeychainNotice(),
++		])
+ 	}
+ }

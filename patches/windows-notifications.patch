@@ -1,0 +1,13 @@
+diff --git a/buildSrc/nativeLibraryProvider.js b/buildSrc/nativeLibraryProvider.js
+--- a/buildSrc/nativeLibraryProvider.js
++++ b/buildSrc/nativeLibraryProvider.js
+@@ -134,6 +134,9 @@
+ 			...(environment === "electron"
+ 				? ["--runtime=electron", "--dist-url=https://www.electronjs.org/headers", `--target=${await getElectronVersion(log)}`]
+ 				: []),
++			...(platform === "win32" && copyTarget === "simple-windows-notifications"
++				? ["--", "-I", path.relative(moduleDir, path.join(import.meta.dirname, "windows-notifications.gypi"))]
++				: []),
+ 		],
+ 		cwd: moduleDir,
+ 		log,

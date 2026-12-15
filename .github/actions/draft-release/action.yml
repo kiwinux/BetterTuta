@@ -1,0 +1,75 @@
+name: Create the desktop release draft
+description: Verify this run's artifacts, prepare one update manifest and attach the files to a draft.
+inputs:
+  version:
+    description: BetterTuta version (major.minor.patch)
+    required: true
+  windows-only:
+    description: Prepare only the Windows installer and portable ZIP
+    default: 'false'
+  attest:
+    description: Generate build provenance for all five desktop packages
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: '24'
+    - run: npm ci --ignore-scripts
+      shell: bash
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        pattern: desktop-*
+        merge-multiple: true
+        path: ${{ runner.temp }}/bettertuta-release
+        digest-mismatch: error
+    - name: Prepare the update manifest for signing
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+        WINDOWS_ONLY: ${{ inputs.windows-only }}
+      run: |
+        created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+        args=()
+        if [[ "$WINDOWS_ONLY" == true ]]; then args+=(--windows-only); fi
+        BETTERTUTA_RELEASE_DATE="$created" node scripts/prepare-update-manifest.mjs "$BETTERTUTA_VERSION" "$RUNNER_TEMP/bettertuta-release" "${args[@]}"
+    - id: windows
+      if: inputs.attest == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-path: ${{ runner.temp }}/bettertuta-release/BetterTuta-${{ inputs.version }}-Windows-x64.exe
+    - id: macos
+      if: inputs.attest == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-path: ${{ runner.temp }}/bettertuta-release/BetterTuta-${{ inputs.version }}-macOS-universal.dmg
+    - id: linux_x64
+      if: inputs.attest == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-path: ${{ runner.temp }}/bettertuta-release/BetterTuta-${{ inputs.version }}-Linux-x86_64.AppImage
+    - id: linux_arm64
+      if: inputs.attest == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-path: ${{ runner.temp }}/bettertuta-release/BetterTuta-${{ inputs.version }}-Linux-arm64.AppImage
+    - id: windows_portable
+      if: inputs.attest == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-path: ${{ runner.temp }}/bettertuta-release/BetterTuta-${{ inputs.version }}-Windows-x64.zip
+    - shell: bash
+      working-directory: ${{ runner.temp }}/bettertuta-release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+        WINDOWS_ONLY: ${{ inputs.windows-only }}
+        BETTERTUTA_ATTEST: ${{ inputs.attest }}
+        WINDOWS_PROVENANCE: ${{ steps.windows.outputs.attestation-url }}
+        WINDOWS_PORTABLE_PROVENANCE: ${{ steps.windows_portable.outputs.attestation-url }}
+        MACOS_PROVENANCE: ${{ steps.macos.outputs.attestation-url }}
+        LINUX_X64_PROVENANCE: ${{ steps.linux_x64.outputs.attestation-url }}
+        LINUX_ARM64_PROVENANCE: ${{ steps.linux_arm64.outputs.attestation-url }}
+      run: node "$GITHUB_ACTION_PATH/draft.mjs"

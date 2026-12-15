@@ -1,0 +1,16 @@
+diff --git a/src/applications/common/desktop/DesktopErrorHandler.ts b/src/applications/common/desktop/DesktopErrorHandler.ts
+--- a/src/applications/common/desktop/DesktopErrorHandler.ts
++++ b/src/applications/common/desktop/DesktopErrorHandler.ts
+@@ -31,10 +31,12 @@ export class DesktopErrorHandler {
+ 		this.wm = wm
+ 		process
+ 			.on("uncaughtException", (error) => {
++				if ((globalThis as any).__betterTutaUncaught?.(error)) return
+ 				console.log("unhandled exception")
+ 				this.handleUnexpectedFailure(error)
+ 			})
+ 			.on("unhandledRejection", (error: Error, p) => {
++				if ((globalThis as any).__betterTutaUncaught?.(error)) return
+ 				console.log("unhandled rejection")
+ 				this.handleUnexpectedFailure(error)
+ 			})

@@ -1,0 +1,10 @@
+diff --git a/src/applications/common/desktop/ApplicationWindow.ts b/src/applications/common/desktop/ApplicationWindow.ts
+--- a/src/applications/common/desktop/ApplicationWindow.ts
++++ b/src/applications/common/desktop/ApplicationWindow.ts
+@@ -465,3 +465,5 @@
+-		this._browserWindow.webContents.setWindowOpenHandler((details) => this.onNewWindow(details))
++		this._browserWindow.webContents.setWindowOpenHandler((details) =>
++			(globalThis as any).__betterTutaPanelWindow?.(this._browserWindow.webContents, details) ?? this.onNewWindow(details),
++		)
+ 
+ 		// Shortcuts but be registered here, before "focus" or "blur" event fires, otherwise localShortcut fails

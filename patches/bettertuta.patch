@@ -1,0 +1,266 @@
+diff --git a/buildSrc/DesktopBuilder.js b/buildSrc/DesktopBuilder.js
+index 6b4bb1f..1c3b5aa 100644
+--- a/buildSrc/DesktopBuilder.js
++++ b/buildSrc/DesktopBuilder.js
+@@ -17,6 +17,7 @@ import { nodeGypPlugin } from "./nodeGypPlugin.js"
+ import { napiPlugin } from "./napiPlugin.js"
+ import replace from "@rollup/plugin-replace"
+ import typescript from "@rollup/plugin-typescript"
++import { betterTutaModules } from "../resources/bettertuta/instrument.mjs"
+ 
+ const exec = util.promisify(cp.exec)
+ const buildSrc = dirname(fileURLToPath(import.meta.url))
+@@ -213,6 +214,7 @@ async function rollupDesktop(dirname, outDir, version, platform, architecture, d
+ 				tsconfig: "tsconfig-dist-rollup.json",
+ 				outDir,
+ 			}),
++			betterTutaModules({ root: projectRoot, name: "main" }),
+ 			resolveLibs(),
+ 			nodeResolve({
+ 				preferBuiltins: true,
+@@ -228,6 +230,7 @@ async function rollupDesktop(dirname, outDir, version, platform, architecture, d
+ 	})
+ 	await mainBundle.write({ sourcemap: true, format: "esm", dir: outDir })
+ 	await fs.promises.copyFile(path.join(dirname, "src/applications/common/desktop/preload.js"), path.join(outDir, "preload.js"))
++	await fs.promises.appendFile(path.join(outDir, "preload.js"), "\n;(() => {\n" + await fs.promises.readFile(path.join(dirname, "resources/bettertuta/preload.cjs"), "utf8") + "\n})()\n")
+ 	await fs.promises.copyFile(path.join(dirname, "src/applications/common/desktop/preload-webdialog.js"), path.join(outDir, "preload-webdialog.js"))
+ }
+ 
+diff --git a/buildSrc/RollupConfig.js b/buildSrc/RollupConfig.js
+index 32da143..a1d77bb 100644
+--- a/buildSrc/RollupConfig.js
++++ b/buildSrc/RollupConfig.js
+@@ -218,6 +218,9 @@ export const allowedImports = {
+ 	"plugin-sdk": ["common-min", "common"],
+ }
+ 
++allowedImports["bettertuta-runtime"] = []
++for (const imports of Object.values(allowedImports)) imports.push("bettertuta-runtime")
++
+ /** resolves certain imports to vendored libraries for the dist build */
+ export function resolveLibs(baseDir = ".", extraDependenciesMap = {}) {
+ 	return {
+@@ -267,6 +270,8 @@ export function getChunkName(moduleId, { getModuleInfo }) {
+ 		return moduleId.includes(path.normalize(subpath))
+ 	}
+ 
++	if (isIn("resources/bettertuta/registry.mjs")) return "bettertuta-runtime"
++
+ 	if (isIn("src/platform-kit/app-env/boot") || isIn("src/lang-api/dependencies/fingerprintJs")) {
+ 		return "boot"
+ 	} else if (code.includes("@bundleInto:common-min") || isIn("libs/stream") || isIn("src/platform-kit/app-env")) {
+@@ -283,7 +288,7 @@ export function getChunkName(moduleId, { getModuleInfo }) {
+ 		isIn("src/applications/calendar-app/calendar-app.ts") ||
+ 		isIn("src/ui/CheckBrowser.ts") ||
+ 		code.includes("@bundleInto:boot") ||
+-		moduleId.includes("libs/botd.mjs")
++		isIn("libs/botd.mjs")
+ 	) {
+ 		// if detecting this does not work even though the comment is there, add a blank line after the annotation.
+ 		// everything marked as assertMainOrNodeBoot goes into boot bundle right now
+@@ -348,7 +353,7 @@ export function getChunkName(moduleId, { getModuleInfo }) {
+ 		return "main"
+ 	} else if (isIn("src/applications/mail-app/mail/view") || isIn("src/applications/mail-app/mail/export")) {
+ 		return "mail-view"
+-	} else if (isIn("src/applications/mail-app/workerUtils/spamClassification") || moduleId.includes("libs/tensorflow.js")) {
++	} else if (isIn("src/applications/mail-app/workerUtils/spamClassification") || isIn("libs/tensorflow.js")) {
+ 		return "spam-classifier"
+ 	} else if (
+ 		isIn("src/applications/mail-app/workerUtils/worker") ||
+diff --git a/buildSrc/buildWasm.js b/buildSrc/buildWasm.js
+index ffacfc7..399d5c5 100644
+--- a/buildSrc/buildWasm.js
++++ b/buildSrc/buildWasm.js
+@@ -2,6 +2,10 @@ import util from "node:util"
+ import { exec } from "node:child_process"
+ import path from "node:path"
+ 
++function makePath(workingDir, filename) {
++	return path.relative(workingDir, filename).split(path.sep).join("/")
++}
++
+ export async function buildLibOqs(resolvedBuildDir) {
+ 	const outputPath = path.join(resolvedBuildDir, "liboqs.wasm")
+ 	const includePath = path.join(resolvedBuildDir, "liboqs_include")
+@@ -15,7 +19,7 @@ export async function buildLibOqs(resolvedBuildDir) {
+ 	}
+ 	await runCommand("make -f Makefile_liboqs build", {
+ 		workingDir: workingDir,
+-		env: { WASM: outputPath, WASM_INCLUDE_DIR: includePath },
++		env: { WASM: makePath(workingDir, outputPath), WASM_INCLUDE_DIR: makePath(workingDir, includePath) },
+ 	})
+ }
+ 
+@@ -31,7 +35,7 @@ export async function buildArgon2(resolvedBuildDir) {
+ 	}
+ 	await runCommand("make -f Makefile_argon2 build", {
+ 		workingDir: workingDir,
+-		env: { WASM: outputPath },
++		env: { WASM: makePath(workingDir, outputPath) },
+ 	})
+ }
+ 
+diff --git a/buildSrc/buildWebapp.js b/buildSrc/buildWebapp.js
+index ec86f81..f2a6d30 100644
+--- a/buildSrc/buildWebapp.js
++++ b/buildSrc/buildWebapp.js
+@@ -19,6 +19,7 @@ import { execSync } from "node:child_process"
+ import { buildArgon2, buildLibOqs } from "./buildWasm.js"
+ import { appTypeForApp, buildDirForApp, buildPlugins, entryPointsForApp } from "./DevBuild.js"
+ import { createHtml } from "./createHtml.js"
++import { betterTutaModules } from "../resources/bettertuta/instrument.mjs"
+ 
+ /**
+  * Builds the web app for production.
+@@ -72,6 +73,7 @@ export async function buildWebapp({ version, stage, host, measure, minify, proje
+ 
+ 	await runStep(`Copying images ${measure()}`, () => {
+ 		fs.copySync(path.join(projectDir, "/resources/images"), path.join(projectDir, `/${buildDir}/images`))
++		fs.copySync(path.join(projectDir, "resources/bettertuta"), path.join(projectDir, buildDir, "bettertuta"))
+ 		fs.copySync(path.join(projectDir, "/resources/favicon"), path.join(projectDir, `${buildDir}/images`))
+ 		fs.copySync(path.join(projectDir, "/resources/pdf"), path.join(projectDir, `${buildDir}/pdf`))
+ 		fs.copySync(path.join(projectDir, "/resources/wordlibrary.json"), path.join(projectDir, `${buildDir}/wordlibrary.json`))
+@@ -112,6 +114,7 @@ export async function buildWebapp({ version, stage, host, measure, minify, proje
+ 				},
+ 			}),
+ 			resolveLibs(),
++			betterTutaModules({ root: projectDir, name: "web" }),
+ 			commonjs({
+ 				exclude: "src/**",
+ 			}),
+diff --git a/buildSrc/desktop.js b/buildSrc/desktop.js
+--- a/buildSrc/desktop.js
++++ b/buildSrc/desktop.js
+@@ -35,3 +35,3 @@
+ 		)
+-			.makeOptionMandatory(false)
++			.preset("")
+ 			.choices(["", "localhost"]),
+diff --git a/buildSrc/electron-package-json-template.js b/buildSrc/electron-package-json-template.js
+index 725a9dd..21386cb 100644
+--- a/buildSrc/electron-package-json-template.js
++++ b/buildSrc/electron-package-json-template.js
+@@ -19,6 +19,7 @@ import { getElectronVersion } from "./getInstalledModuleVersion.js"
+  */
+ export default async function generateTemplate({ nameSuffix, version, updateUrl, iconPath, sign, notarize, unpacked, architecture }) {
+ 	const appName = "tutanota-desktop" + nameSuffix
++	const unsignedWindowsBuild = process.platform === "win32" && unpacked && !updateUrl
+ 	const appId = "de.tutao.tutanota" + nameSuffix
+ 	if (process.env.JENKINS_HOME && process.env.DEBUG_SIGN) throw new Error("Tried to DEBUG_SIGN in CI!")
+ 	const debugKey = process.env.DEBUG_SIGN ? readFileSync(path.join(process.env.DEBUG_SIGN, "test.pubkey"), { encoding: "utf8" }) : undefined
+@@ -49,7 +50,7 @@ export default async function generateTemplate({ nameSuffix, version, updateUrl,
+ 				role: "Editor",
+ 			},
+ 		],
+-		forceCodeSigning: sign,
++		forceCodeSigning: sign && !unsignedWindowsBuild,
+ 		publish: updateUrl
+ 			? {
+ 					provider: "generic",
+@@ -70,6 +71,7 @@ export default async function generateTemplate({ nameSuffix, version, updateUrl,
+ 			appimage: "1.0.2",
+ 		},
+ 		win: {
++			signExecutable: !unsignedWindowsBuild,
+ 			// relative to the project dir which is ./build/
+ 			extraFiles: ["mapirs.dll"],
+ 			verifyUpdateCodeSignature: sign,
+@@ -147,7 +149,7 @@ export default async function generateTemplate({ nameSuffix, version, updateUrl,
+ 	}
+ 	return {
+ 		name: appName,
+-		main: "./desktop/DesktopBootstrap.js",
++		main: "./bettertuta/main.js",
+ 		version: version,
+ 		author: "Tutao GmbH",
+ 		description: "The desktop client for Tuta, the secure e-mail, calendar and drive service.",
+diff --git a/buildSrc/index.template.js b/buildSrc/index.template.js
+index 1b78102..3104136 100644
+--- a/buildSrc/index.template.js
++++ b/buildSrc/index.template.js
+@@ -62,7 +62,7 @@ if (document.getElementById("nextcloud-tutamail")) {
+ }
+ 
+ try {
+-	import("./app.js").catch(unsupported)
++	import("./bettertuta/renderer.js").then(() => globalThis.BetterTuta.loadApplication()).catch(unsupported)
+ } catch (e) {
+ 	unsupported(e)
+ }
+diff --git a/src/applications/common/desktop/DesktopMain.ts b/src/applications/common/desktop/DesktopMain.ts
+index 00034c9..6f2836f 100644
+--- a/src/applications/common/desktop/DesktopMain.ts
++++ b/src/applications/common/desktop/DesktopMain.ts
+@@ -3,7 +3,7 @@ import { DesktopConfig } from "./config/DesktopConfig"
+ import * as electron from "electron"
+ import { app, type Session } from "electron"
+ import { DesktopUtils } from "./DesktopUtils"
+-import { setupAssetProtocol, WindowManager } from "./DesktopWindowManager"
++import { WindowManager } from "./DesktopWindowManager"
+ import { DesktopNotifier } from "./notifications/DesktopNotifier"
+ import { ElectronUpdater } from "./ElectronUpdater.js"
+ import { Socketeer } from "./Socketeer"
+@@ -122,7 +122,6 @@ mp()
+ dns.setDefaultResultOrder("ipv6first")
+ net.setDefaultAutoSelectFamilyAttemptTimeout(2000)
+ 
+-setupAssetProtocol(electron)
+ 
+ const TAG = "[DesktopMain]"
+ 
+@@ -498,5 +497,6 @@ async function createComponents(): Promise<Components> {
+ async function startupInstance(components: Components) {
+ 	const { wm, sse, tfs, notifier } = components
+ 	if (!(await desktopUtils.cleanupOldInstance())) return
++	await (globalThis as any).BetterTuta.startMain()
+ 	sse.connect().catch((e) => log.warn("unable to start sse client", e))
+ 	// The second-instance event fires when we call app.requestSingleInstanceLock inside DesktopUtils.makeSingleInstance
+diff --git a/src/applications/common/desktop/net/ProtocolProxy.ts b/src/applications/common/desktop/net/ProtocolProxy.ts
+index 0ad82a8..6c1588d 100644
+--- a/src/applications/common/desktop/net/ProtocolProxy.ts
++++ b/src/applications/common/desktop/net/ProtocolProxy.ts
+@@ -90,6 +90,8 @@ function handleAssetProtocol(session: Session, assetDir: string, pathModule: typ
+ 		// in node, new URL will normalize the path and remove /.. and /. elements.
+ 		// this doesn't work in browsers, so the startsWith check below should stay just to be sure
+ 		const url = new URL(request.url)
++		const extensionResponse = await (globalThis as any).__betterTutaAsset?.(request.url)
++		if (extensionResponse) return extensionResponse
+ 		if (url.protocol.slice(0, -1) !== ASSET_PROTOCOL) {
+ 			return fail(`passed non-asset url to asset handler: ${url}`)
+ 		} else if (url.hostname !== "app" || !url.pathname.startsWith("/")) {
+diff --git a/src/applications/mail-app/settings/SettingsView.ts b/src/applications/mail-app/settings/SettingsView.ts
+index d3db719..08ee02f 100644
+--- a/src/applications/mail-app/settings/SettingsView.ts
++++ b/src/applications/mail-app/settings/SettingsView.ts
+@@ -4,6 +4,7 @@ import { SettingsFolder } from "../../common/settings/SettingsFolder.js"
+ import { GlobalSettingsViewer } from "./GlobalSettingsViewer"
+ import { PluginsSettingsViewer } from "../../common/settings/plugins/PluginsSettingsViewer"
+ import { DesktopSettingsViewer } from "./DesktopSettingsViewer"
++import { betterTutaSettings } from "./BetterTutaSettings.js"
+ import { MailSettingsViewer } from "./MailSettingsViewer"
+ import { UserListView } from "../../common/settings/UserListView.js"
+ import { GroupListView } from "./groups/GroupListView.js"
+@@ -92,6 +93,7 @@ export class SettingsView extends BaseTopLevelView implements TopLevelView<Setti
+ 	private readonly _settingsColumn: ViewColumn
+ 	private readonly _settingsDetailsColumn: ViewColumn
+ 	private readonly _userFolders: SettingsFolder<unknown>[]
++	private readonly betterTutaFolders = EnvProviderSingleton.envProvider.isDesktop() ? [betterTutaSettings] : []
+ 	private _adminFolders: SettingsFolder<unknown>[]
+ 	private readonly logins: LoginController
+ 	private _templateFolders: SettingsFolder<TemplateGroupInstance>[]
+@@ -309,6 +311,7 @@ export class SettingsView extends BaseTopLevelView implements TopLevelView<Setti
+ 												mainButtonAttrs: this._createSettingsFolderNavButton(this._dummyTemplateFolder),
+ 											}),
+ 									sharedTemplates.map((folder) => this._renderTemplateFolderRow(folder)),
++									this._renderSidebarSectionChildren(this.betterTutaFolders),
+ 								],
+ 							),
+ 							this.logins.isUserLoggedIn() && this.logins.getUserController().isGlobalAdmin()
+@@ -800,6 +803,7 @@ export class SettingsView extends BaseTopLevelView implements TopLevelView<Setti
+ 
+ 		return [
+ 			...this._userFolders,
++			...this.betterTutaFolders,
+ 			...this._adminFolders,
+ 			...(!hasOwnTemplates ? [this._dummyTemplateFolder] : []),
+ 			...this._templateFolders,

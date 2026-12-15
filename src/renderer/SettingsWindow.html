@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src asset://app/bettertuta/i18n/; img-src asset://app; base-uri 'none'; form-action 'none'">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>BetterTuta</title>
+	<link rel="stylesheet" href="SettingsWindow.css">
+	<script type="module" src="SettingsWindow.js"></script>
+</head>
+<body>
+	<form id="settings-form">
+		<header class="settings-head"><span class="plugin-icon" aria-hidden="true"></span><h1 id="settings-title"></h1><span class="settings-version"></span></header>
+		<div class="settings-layout"><nav></nav><main class="settings-content"></main></div>
+		<footer class="settings-actions">
+			<p id="setting-impact" role="status"></p><p role="alert" hidden></p>
+			<div><button type="button" id="cancel-settings" class="button neutral"></button><button type="submit" id="save-settings" class="button primary" disabled></button></div>
+		</footer>
+	</form>
+</body>
+</html>

@@ -1,0 +1,529 @@
+diff --git a/src/applications/common/desktop/DesktopMain.ts b/src/applications/common/desktop/DesktopMain.ts
+--- a/src/applications/common/desktop/DesktopMain.ts
++++ b/src/applications/common/desktop/DesktopMain.ts
+@@ -5,7 +5,8 @@
+ import { DesktopUtils } from "./DesktopUtils"
+ import { WindowManager } from "./DesktopWindowManager"
+ import { DesktopNotifier } from "./notifications/DesktopNotifier"
+-import { ElectronUpdater } from "./ElectronUpdater.js"
++import type { DesktopAppUpdates } from "./config/DesktopSettingsFacade.js"
++import electronUpdater from "electron-updater"
+ import { Socketeer } from "./Socketeer"
+ import { DesktopAlarmStorage } from "./sse/DesktopAlarmStorage"
+ import { DesktopAlarmScheduler } from "./sse/DesktopAlarmScheduler"
+@@ -14,7 +15,6 @@
+ import { DesktopNativeCryptoFacade } from "./DesktopNativeCryptoFacade"
+ import { DesktopTray } from "./tray/DesktopTray"
+ import { log } from "./DesktopLog"
+-import { UpdaterWrapper } from "./UpdaterWrapper"
+ import { createNotificationFactory } from "./notifications/NotificationFactory"
+ import { preselectGnomeLibsecret, SafeStorageSecretStorage } from "./sse/SecretStorage"
+ import fs from "node:fs"
+@@ -133,7 +133,7 @@
+ 	readonly keyStoreFacade: DesktopKeyStoreFacade
+ 	readonly notifier: DesktopNotifier
+ 	readonly sock: Socketeer
+-	readonly updater: ElectronUpdater
++	readonly updater: DesktopAppUpdates
+ 	readonly integrator: DesktopIntegrator
+ 	readonly tray: DesktopTray
+ 	readonly desktopThemeFacade: DesktopThemeFacade
+@@ -274,7 +274,8 @@
+ 	const alarmStorage = new DesktopAlarmStorage(conf, desktopCrypto, keyStoreFacade, nativeInstancePipeline, keyEncryption)
+ 	const wm = new WindowManager(conf, tray, notifier, electron, shortcutManager, appIcon)
+ 	const schedulerImpl = new SchedulerImpl(dateProvider, global, global)
+-	const updater = new ElectronUpdater(conf, wm, notifier, desktopCrypto, app, appIcon, new UpdaterWrapper(), fs, schedulerImpl)
++	const { createAppUpdates } = await import(new URL("../bettertuta/app-updates.js", import.meta.url).href)
++	const updater: DesktopAppUpdates = createAppUpdates(electronUpdater, app, conf, wm)
+ 	const credentialsDb = new DesktopCredentialsStorage(makeDbPath("credentials"), app)
+ 	const appPassHandler = new AppPassHandler(desktopCrypto, conf, loadArgon2(), lang, async () => {
+ 		const last = await wm.getLastFocused(true)
+diff --git a/src/applications/common/desktop/config/DesktopSettingsFacade.ts b/src/applications/common/desktop/config/DesktopSettingsFacade.ts
+--- a/src/applications/common/desktop/config/DesktopSettingsFacade.ts
++++ b/src/applications/common/desktop/config/DesktopSettingsFacade.ts
+@@ -3,17 +3,24 @@
+ import { DesktopConfigKey } from "../../../../platform-kit/app-env"
+ import { DesktopUtils } from "../DesktopUtils.js"
+ import { DesktopIntegrator } from "../integration/DesktopIntegrator.js"
+-import { ElectronUpdater } from "../ElectronUpdater.js"
+ import * as electron from "electron"
+ import { UpdateInfo } from "electron-updater"
+ import { LanguageViewModel } from "../../../../ui/utils/LanguageViewModel.js"
++
++export interface DesktopAppUpdates {
++	readonly updateInfo: UpdateInfo | null
++	start(): Promise<void>
++	manualUpdate(): Promise<boolean>
++	installUpdate(version: string): Promise<void>
++	cancelUpdate(version: string): void
++}
+ 
+ export class DesktopSettingsFacade implements SettingsFacade {
+ 	constructor(
+ 		private readonly conf: DesktopConfig,
+ 		private readonly utils: DesktopUtils,
+ 		private readonly integrator: DesktopIntegrator,
+-		private readonly updater: ElectronUpdater | null,
++		private readonly updater: DesktopAppUpdates | null,
+ 		private readonly lang: LanguageViewModel,
+ 	) {}
+ 
+@@ -23,6 +30,14 @@
+ 
+ 	async manualUpdate(): Promise<boolean> {
+ 		return this.updater!.manualUpdate()
++	}
++
++	async installUpdate(version: string): Promise<void> {
++		return this.updater!.installUpdate(version)
++	}
++
++	async cancelUpdate(version: string): Promise<void> {
++		this.updater!.cancelUpdate(version)
+ 	}
+ 
+ 	async enableAutoLaunch(): Promise<void> {
+diff --git a/ipc-schema/facades/SettingsFacade.json b/ipc-schema/facades/SettingsFacade.json
+--- a/ipc-schema/facades/SettingsFacade.json
++++ b/ipc-schema/facades/SettingsFacade.json
+@@ -57,6 +57,14 @@
+ 			"arg": [],
+ 			"ret": "void"
+ 		},
++		"cancelUpdate": {
++			"arg": [{ "version": "string" }],
++			"ret": "void"
++		},
++		"installUpdate": {
++			"arg": [{ "version": "string" }],
++			"ret": "void"
++		},
+ 		"manualUpdate": {
+ 			"arg": [],
+ 			"ret": "boolean"
+diff --git a/src/app-kit/native-bridge/common/generatedipc/types/SettingsFacade.d.ts b/src/app-kit/native-bridge/common/generatedipc/types/SettingsFacade.d.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/types/SettingsFacade.d.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/types/SettingsFacade.d.ts
+@@ -33,6 +33,10 @@
+ 
+ 	disableAutoLaunch(): Promise<void>
+ 
++	cancelUpdate(version: string): Promise<void>
++
++	installUpdate(version: string): Promise<void>
++
+ 	manualUpdate(): Promise<boolean>
+ 
+ 	changeLanguage(code: string, languageTag: string): Promise<void>
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeSendDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeSendDispatcher.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeSendDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeSendDispatcher.ts
+@@ -46,6 +46,12 @@
+ 	async disableAutoLaunch(...args: Parameters<SettingsFacade["disableAutoLaunch"]>) {
+ 		return this.transport.invokeNative("ipc", ["SettingsFacade", "disableAutoLaunch", ...args])
+ 	}
++	async cancelUpdate(...args: Parameters<SettingsFacade["cancelUpdate"]>) {
++		return this.transport.invokeNative("ipc", ["SettingsFacade", "cancelUpdate", ...args])
++	}
++	async installUpdate(...args: Parameters<SettingsFacade["installUpdate"]>) {
++		return this.transport.invokeNative("ipc", ["SettingsFacade", "installUpdate", ...args])
++	}
+ 	async manualUpdate(...args: Parameters<SettingsFacade["manualUpdate"]>) {
+ 		return this.transport.invokeNative("ipc", ["SettingsFacade", "manualUpdate", ...args])
+ 	}
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeReceiveDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeReceiveDispatcher.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeReceiveDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/SettingsFacadeReceiveDispatcher.ts
+@@ -52,6 +52,14 @@
+ 			case "disableAutoLaunch": {
+ 				return this.facade.disableAutoLaunch()
+ 			}
++			case "cancelUpdate": {
++				const version: string = arg[0]
++				return this.facade.cancelUpdate(version)
++			}
++			case "installUpdate": {
++				const version: string = arg[0]
++				return this.facade.installUpdate(version)
++			}
+ 			case "manualUpdate": {
+ 				return this.facade.manualUpdate()
+ 			}
+diff --git a/src/applications/common/native/UpdatePrompt.ts b/src/applications/common/native/UpdatePrompt.ts
+--- a/src/applications/common/native/UpdatePrompt.ts
++++ b/src/applications/common/native/UpdatePrompt.ts
+@@ -5,21 +5,104 @@
+ import { show } from "../../../ui/base/NotificationOverlay"
+ import { SettingsFacade } from "@tutao/native-bridge/generatedIpc/types"
+ 
++import { Dialog, DialogType } from "../../../ui/base/Dialog.js"
++import { ProgressBar, ProgressBarType } from "../../../ui/base/ProgressBar.js"
++import { SecondaryButton } from "../../../ui/base/buttons/VariantButtons.js"
++import { Icon, IconSize } from "../../../ui/base/Icon.js"
++import { Icons } from "../../../ui/base/icons/Icons.js"
++import { theme } from "../../../ui/theme.js"
++import { Keys } from "../../../ui/utils/KeyboardKeys.js"
++
+ EnvProvider.assertMainOrNode()
+ 
++let ready = false
++let shownVersion: string | null = null
++let activeDownload: { version: string; phase: string; received: number; total: number } | null = null
++
++export function updateText(key: string, values?: Record<string, string>) {
++	return lang.makeTranslation("betterTutaUpdate." + key, (globalThis as any).BetterTuta.appUpdateText(lang.languageTag, key, values))
++}
++
++export function updateDownloadProgress(version: string, phase: string, received: number, total: number) {
++	if (!activeDownload || activeDownload.version !== version) return
++	Object.assign(activeDownload, { phase, received, total })
++	m.redraw()
++}
++
++export async function downloadAndInstall(facade: SettingsFacade, version: string) {
++	if (activeDownload) return
++	const state = { version, phase: "checking", received: 0, total: 0 }
++	activeDownload = state
++	const mb = new Intl.NumberFormat(lang.languageTag, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
++	const canCancel = () => state.phase !== "cancelling" && state.phase !== "installing"
++	const cancel = async () => {
++		if (canCancel()) {
++			try {
++				await facade.cancelUpdate(version)
++			} catch {
++				await Dialog.message(updateText("cancelFailed"))
++			}
++		}
++	}
++	const dialog = new Dialog(DialogType.Progress, {
++		view: () => {
++			const amount = updateText("amount", { received: mb.format(state.received / 1_000_000), total: mb.format(state.total / 1_000_000) }).text
++			const downloading = state.phase === "downloading"
++			const fraction = state.total > 0 ? state.received / state.total : 0
++			return m(".bt-update-dialog.start.flex.col.gap-24", [
++				m(".flex.items-center.gap-12", [
++					m(".bt-update-icon.flex-center.items-center.no-shrink.border-radius-12", m(Icon, {
++						icon: state.phase === "verifying" || state.phase === "checking" ? Icons.ShieldOutline : Icons.DownloadOutline,
++						size: IconSize.PX24,
++						style: { fill: theme.on_primary_container },
++					})),
++					m(".min-width-0.break-word", [
++						m("h2#dialog-title.h4", updateText("release", { version }).text),
++						m("#dialog-message.smaller", { role: "status" }, m("span.bt-update-phase", { key: state.phase }, updateText(state.phase).text)),
++					]),
++				]),
++				m(".flex.col.gap-8", [
++					m(".bt-update-track.rel.full-width.overflow-hidden.border-radius-12", {
++						role: "progressbar",
++						"aria-labelledby": "dialog-title dialog-message",
++						"aria-valuemin": 0, "aria-valuemax": 100,
++						"aria-valuenow": downloading ? Math.floor(fraction * 100) : undefined,
++						"aria-valuetext": downloading ? amount : undefined,
++						style: { backgroundColor: downloading && fraction === 1 ? theme.primary : theme.surface_container_highest },
++					}, downloading
++						? m(ProgressBar, { progress: fraction, type: ProgressBarType.Large })
++						: m(".bt-update-pending.full-height.accent-bg.border-radius-12")),
++					state.total > 0 && m(".bt-update-amount.smaller", amount),
++				]),
++				m(".flex.justify-end", m(SecondaryButton, { label: "cancel_action", size: "sm", width: "flex", disabled: !canCancel(), onclick: cancel })),
++			])
++		},
++	}).setCloseHandler(() => {}).addShortcut({ key: Keys.ESC, shift: false, exec: () => void cancel(), help: "cancel_action" })
++	dialog.show()
++	try {
++		await facade.installUpdate(version)
++	} catch {
++		shownVersion = null
++		dialog.close()
++		await Dialog.message(updateText("failed"))
++	} finally {
++		activeDownload = null
++		if (dialog.visible) dialog.close()
++	}
++}
++
+ export async function registerForUpdates(desktopSettingsFacade: SettingsFacade) {
++	ready = true
++	await showAvailableUpdate(desktopSettingsFacade)
++}
++
++export async function showAvailableUpdate(desktopSettingsFacade: SettingsFacade) {
++	if (!ready) return
+ 	const updateInfo = await desktopSettingsFacade.getUpdateInfo()
+ 
+-	if (updateInfo) {
+-		let message = {
+-			view: () =>
+-				m(
+-					"",
+-					lang.get("updateAvailable_label", {
+-						"{version}": updateInfo.version,
+-					}),
+-				),
+-		}
++	if (updateInfo && shownVersion !== updateInfo.version) {
++		shownVersion = updateInfo.version
++		const message = { view: () => m("", updateText("available", { version: updateInfo.version }).text) }
+ 		show(
+ 			message,
+ 			{
+@@ -27,8 +110,9 @@
+ 			},
+ 			[
+ 				{
+-					label: "installNow_action",
+-					click: () => desktopSettingsFacade.manualUpdate(),
++					label: updateText("install"),
++					class: ["ml-24"],
++					click: () => downloadAndInstall(desktopSettingsFacade, updateInfo.version),
+ 					type: ButtonType.Primary,
+ 				},
+ 			],
+diff --git a/src/applications/common/native/WebDesktopFacade.ts b/src/applications/common/native/WebDesktopFacade.ts
+--- a/src/applications/common/native/WebDesktopFacade.ts
++++ b/src/applications/common/native/WebDesktopFacade.ts
+@@ -89,8 +89,15 @@
+ 		KeyManager.get().registerDesktopShortcuts(fixedShortcuts)
+ 	}
+ 
++	async appUpdateProgress(version: string, phase: string, received: number, total: number): Promise<void> {
++		const { updateDownloadProgress } = await import("./UpdatePrompt.js")
++		updateDownloadProgress(version, phase, received, total)
++	}
++
+ 	async appUpdateDownloaded(): Promise<void> {
+ 		const native = await this.nativeInterface()
+ 		native.handleUpdateDownload()
++		const { showAvailableUpdate } = await import("./UpdatePrompt.js")
++		await showAvailableUpdate(this.settingsFacade())
+ 	}
+ }
+diff --git a/src/applications/mail-app/settings/DesktopSettingsViewer.ts b/src/applications/mail-app/settings/DesktopSettingsViewer.ts
+--- a/src/applications/mail-app/settings/DesktopSettingsViewer.ts
++++ b/src/applications/mail-app/settings/DesktopSettingsViewer.ts
+@@ -11,6 +11,7 @@
+ import { DropDownSelector } from "../../../ui/base/DropDownSelector.js"
+ import { Dialog } from "../../../ui/base/Dialog"
+ import type { UpdateHelpLabelAttrs } from "./DesktopUpdateHelpLabel"
++import { downloadAndInstall, updateText } from "../../common/native/UpdatePrompt.js"
+ import { DesktopUpdateHelpLabel } from "./DesktopUpdateHelpLabel"
+ import { DesktopConfigKey, EnvProvider, Mode, EnvProviderSingleton } from "../../../platform-kit/app-env"
+ import { locator } from "../../common/api/main/CommonLocator"
+@@ -192,9 +193,14 @@
+ 		const updateHelpLabelAttrs: UpdateHelpLabelAttrs = {
+ 			updateAvailable: this.updateAvailable,
+ 			manualUpdate: () => locator.desktopSettingsFacade.manualUpdate(),
++			installUpdate: async () => {
++				const info = await locator.desktopSettingsFacade.getUpdateInfo()
++				if (info) await downloadAndInstall(locator.desktopSettingsFacade, info.version)
++				else this.updateAvailable(await locator.desktopSettingsFacade.manualUpdate())
++			},
+ 		}
+ 		const setAutoUpdateAttrs: DropDownSelectorAttrs<boolean> = {
+-			label: "autoUpdate_label",
++			label: updateText("automaticChecks"),
+ 			helpLabel: () => m(DesktopUpdateHelpLabel, updateHelpLabelAttrs),
+ 			items: [
+ 				{
+diff --git a/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts b/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
+--- a/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
++++ b/src/applications/mail-app/settings/DesktopUpdateHelpLabel.ts
+@@ -5,33 +5,42 @@
+ import Stream from "mithril/stream"
+ import { Icons } from "../../../ui/base/icons/Icons"
+ 
++import { updateText } from "../../common/native/UpdatePrompt.js"
++
+ export type UpdateHelpLabelAttrs = {
+ 	updateAvailable: Stream<boolean>
+ 	manualUpdate(): Promise<boolean>
++	installUpdate(): Promise<void>
+ }
+ 
+ export class DesktopUpdateHelpLabel {
+ 	private _waiting: boolean = false
+ 	private _error: boolean = false
+ 
+-	getActionLink({ updateAvailable, manualUpdate }: UpdateHelpLabelAttrs): Child {
+-		if (this._waiting || this._error) return null
++	getActionLink({ updateAvailable, manualUpdate, installUpdate }: UpdateHelpLabelAttrs): Child {
++		if (this._waiting) return null
+ 
+ 		const onclick = async () => {
+ 			if (updateAvailable()) {
+ 				// install now (restarts the app)
+-				manualUpdate()
++				await installUpdate()
+ 			} else if (!this._waiting) {
+ 				// no update available & not currently waiting for check result -> check for update again
+ 				this._waiting = true
+-				const [hasUpdate] = await Promise.all([
+-					manualUpdate(), // make sure there's at least some delay
+-					// instant response tends to make users nervous
+-					delay(500),
+-				])
+-				this._waiting = false
+-				updateAvailable(hasUpdate)
+-				m.redraw()
++				this._error = false
++				try {
++					const [hasUpdate] = await Promise.all([
++						manualUpdate(), // make sure there's at least some delay
++						// instant response tends to make users nervous
++						delay(500),
++					])
++					updateAvailable(hasUpdate)
++				} catch {
++					this._error = true
++				} finally {
++					this._waiting = false
++					m.redraw()
++				}
+ 			}
+ 		}
+ 
+@@ -46,7 +55,7 @@
+ 					role: "button",
+ 					onclick,
+ 				},
+-				lang.get(updateAvailable() ? "installNow_action" : "checkAgain_action"),
++				updateAvailable() ? updateText("install").text : lang.get("checkAgain_action"),
+ 			),
+ 		)
+ 	}
+diff --git a/buildSrc/windows-installer.nsh b/buildSrc/windows-installer.nsh
+--- a/buildSrc/windows-installer.nsh
++++ b/buildSrc/windows-installer.nsh
+@@ -30,6 +30,9 @@
+ !macroend
+ 
+ !macro customInstall
++	FileOpen $0 "$INSTDIR\resources\app-update.yml" w
++	FileWrite $0 "updaterCacheDirName: bettertuta-updater$\r$\n"
++	FileClose $0
+ 	!insertMacro disableAutoUpdates
+ 	!insertMacro saveInstallMode
+ !macroend
+diff --git a/ipc-schema/facades/DesktopFacade.json b/ipc-schema/facades/DesktopFacade.json
+--- a/ipc-schema/facades/DesktopFacade.json
++++ b/ipc-schema/facades/DesktopFacade.json
+@@ -41,6 +41,10 @@
+ 			"arg": [{ "shortcuts": "List<NativeShortcut>" }],
+ 			"ret": "void"
+ 		},
++		"appUpdateProgress": {
++			"arg": [{ "version": "string" }, { "phase": "string" }, { "received": "number" }, { "total": "number" }],
++			"ret": "void"
++		},
+ 		"appUpdateDownloaded": {
+ 			"arg": [],
+ 			"ret": "void"
+diff --git a/src/app-kit/native-bridge/common/generatedipc/types/DesktopFacade.d.ts b/src/app-kit/native-bridge/common/generatedipc/types/DesktopFacade.d.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/types/DesktopFacade.d.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/types/DesktopFacade.d.ts
+@@ -35,5 +35,7 @@
+ 
+ 	addShortcuts(shortcuts: ReadonlyArray<NativeShortcut>): Promise<void>
+ 
++	appUpdateProgress(version: string, phase: string, received: number, total: number): Promise<void>
++
+ 	appUpdateDownloaded(): Promise<void>
+ }
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeSendDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeSendDispatcher.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeSendDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeSendDispatcher.ts
+@@ -31,6 +31,9 @@
+ 	async addShortcuts(...args: Parameters<DesktopFacade["addShortcuts"]>) {
+ 		return this.transport.invokeNative("ipc", ["DesktopFacade", "addShortcuts", ...args])
+ 	}
++	async appUpdateProgress(...args: Parameters<DesktopFacade["appUpdateProgress"]>) {
++		return this.transport.invokeNative("ipc", ["DesktopFacade", "appUpdateProgress", ...args])
++	}
+ 	async appUpdateDownloaded(...args: Parameters<DesktopFacade["appUpdateDownloaded"]>) {
+ 		return this.transport.invokeNative("ipc", ["DesktopFacade", "appUpdateDownloaded", ...args])
+ 	}
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeReceiveDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeReceiveDispatcher.ts
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeReceiveDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/DesktopFacadeReceiveDispatcher.ts
+@@ -39,6 +39,13 @@
+ 				const shortcuts: ReadonlyArray<NativeShortcut> = arg[0]
+ 				return this.facade.addShortcuts(shortcuts)
+ 			}
++			case "appUpdateProgress": {
++				const version: string = arg[0]
++				const phase: string = arg[1]
++				const received: number = arg[2]
++				const total: number = arg[3]
++				return this.facade.appUpdateProgress(version, phase, received, total)
++			}
+ 			case "appUpdateDownloaded": {
+ 				return this.facade.appUpdateDownloaded()
+ 			}
+diff --git a/libs/electron-updater.mjs b/libs/electron-updater.mjs
+--- a/libs/electron-updater.mjs
++++ b/libs/electron-updater.mjs
+@@ -4501,6 +4501,7 @@
+                 options.responseHandler(response, options.callback);
+             }
+         });
++        options.onCancel(() => request.abort());
+         this.addErrorAndTimeoutHandlers(request, options.callback, requestOptions.timeout);
+         this.addRedirectHandlers(request, requestOptions, options.callback, redirectCount, requestOptions => {
+             this.doDownload(requestOptions, options, redirectCount++);
+@@ -4695,7 +4696,7 @@
+     }
+     const streams = [];
+     if (options.options.onProgress != null) {
+-        const contentLength = safeGetHeader(response, "content-length");
++        const contentLength = options.options.expectedSize ?? safeGetHeader(response, "content-length");
+         if (contentLength != null) {
+             streams.push(new ProgressCallbackTransform_1.ProgressCallbackTransform(parseInt(contentLength, 10), options.options.cancellationToken, options.options.onProgress));
+         }
+@@ -4708,6 +4709,9 @@
+         streams.push(new DigestTransform(options.options.sha2, "sha256", "hex"));
+     }
+     const fileOut = (0, fs_1$5.createWriteStream)(options.destination);
++    const closeFile = () => fileOut.destroy();
++    options.options.cancellationToken.onCancel(closeFile);
++    fileOut.once("close", () => options.options.cancellationToken.removeListener("cancel", closeFile));
+     streams.push(fileOut);
+     let lastStream = response;
+     for (const stream of streams) {
+@@ -18360,6 +18364,7 @@
+             cancellationToken: taskOptions.downloadUpdateOptions.cancellationToken,
+             sha2: fileInfo.info.sha2,
+             sha512: fileInfo.info.sha512,
++            expectedSize: fileInfo.info.size,
+         };
+         if (this.listenerCount(types_1$5.DOWNLOAD_PROGRESS) > 0) {
+             downloadOptions.onProgress = it => this.emit(types_1$5.DOWNLOAD_PROGRESS, it);
+diff --git a/src/ui/main-styles.ts b/src/ui/main-styles.ts
+--- a/src/ui/main-styles.ts
++++ b/src/ui/main-styles.ts
+@@ -1910,6 +1910,26 @@
+ 				".dialog-header-line-height": {
+ 					"line-height": rem(component_size.button_height_em),
+ 				},
++				".bt-update-icon": {
++					width: px(size.core_40),
++					height: px(size.core_40),
++					"background-color": theme.primary_container,
++				},
++				".bt-update-dialog #dialog-message, .bt-update-amount": { color: theme.on_surface_variant },
++				".bt-update-amount": { "font-variant-numeric": "tabular-nums", "text-align": "end" },
++				".bt-update-track": { height: px(size.core_8) },
++				".bt-update-pending": { width: "33.333%" },
++				"@media (prefers-reduced-motion: no-preference)": {
++					".bt-update-phase": { animation: `fadeInOpacity ${DefaultAnimationTime}ms ease-out` },
++					".bt-update-pending": { animation: "bt-update-scan 1.4s ease-in-out infinite alternate" },
++				},
++				"@keyframes bt-update-scan": {
++					from: { transform: "translateX(0)" },
++					to: { transform: "translateX(200%)" },
++				},
++				"@media (prefers-reduced-motion: reduce)": {
++					".bt-update-track > div, .bt-update-dialog button": { transition: "none !important" },
++				},
+ 				".dialog-progress": {
+ 					"text-align": "center",
+ 					padding: px(size.spacing_24),

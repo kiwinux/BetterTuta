@@ -1,0 +1,14 @@
+{
+  "repository": "kiwinux/BetterTuta-Plugins",
+  "revision": "b005e9569c4cf06901e5c5786d017321845822f8",
+  "plugins": [
+    { "id": "mail-text-editor-plus", "enabled": true },
+    { "id": "screen-transitions", "enabled": true },
+    { "id": "harbor-dusk", "enabled": true },
+    { "id": "apricot-paper", "enabled": true },
+    { "id": "pine-glass", "enabled": true },
+    { "id": "iris-mist", "enabled": true },
+    { "id": "copper-eclipse", "enabled": true },
+    { "id": "openpgp", "enabled": false }
+  ]
+}

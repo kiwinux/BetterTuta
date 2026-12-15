@@ -1,0 +1,217 @@
+diff --git a/buildSrc/DesktopBuilder.js b/buildSrc/DesktopBuilder.js
+--- a/buildSrc/DesktopBuilder.js
++++ b/buildSrc/DesktopBuilder.js
+@@ -1,6 +1,7 @@
+ import { resolveLibs } from "./RollupConfig.js"
+ import nodeResolve from "@rollup/plugin-node-resolve"
+ import fs from "node:fs"
++import { createHash } from "node:crypto"
+ import path, { dirname } from "node:path"
+ import { rollup } from "rollup"
+ import terser from "@rollup/plugin-terser"
+@@ -89,7 +90,10 @@
+ 	})
+ 	console.log("updateUrl is", updateUrl)
+ 	await fs.promises.writeFile("./build/package.json", JSON.stringify(content), "utf-8")
+-	if (platform === "Win32") await getMapirs(distDir)
++	if (platform === "Win32") {
++		if (!updateUrl && !unpacked) await downloadMapirs("mapirs.dll", path.join(distDir, "mapirs.dll"))
++		else await getMapirs(distDir)
++	}
+ 
+ 	// prepare files
+ 	try {
+@@ -114,13 +118,13 @@
+ 	}
+ 
+ 	// package for linux, win, mac
+-	await electronBuilder.build({
++	const artifacts = await electronBuilder.build({
+ 		// @ts-ignore this is the argument to the cli but it's not in ts types?
+ 		_: ["build"],
+ 		win: platform === "Win32" ? [] : undefined,
+ 		mac: platform === "Darwin" ? [] : undefined,
+ 		linux: platform === "Linux" ? [] : undefined,
+-		publish: "always",
++		publish: updateUrl ? "always" : "never",
+ 		project: distDir,
+ 		config: {
+ 			// probably has no effect but just in case
+@@ -135,12 +139,13 @@
+ 			beforeBuild: () => false,
+ 		},
+ 	})
++	const outputFiles = new Set(artifacts.map(file => path.basename(file)))
+ 	console.log("Move output to ", outDir)
+ 	await Promise.all(
+ 		fs
+ 			.readdirSync(path.join(distDir, "/installers"))
+ 			.filter((file) => {
+-				const matches = file.startsWith(content.name) || file.endsWith(".yml") || file.endsWith("-unpacked")
++				const matches = outputFiles.has(file) || file.endsWith(".yml") || file.endsWith("-unpacked")
+ 				if (!matches) {
+ 					console.log("\tSkipping", file)
+ 				}
+@@ -237,7 +242,7 @@
+ /**
+  * get the DLL that's needed for the windows client to handle "Send as Mail..." context
+  * menu actions.
+- * Tries to get a locally built version before delegating to downloadLatestMapirs
++ * Tries to get a locally built version before delegating to downloadMapirs
+  * @param distDir {string} the directory to put the DLL
+  * @returns {Promise<void>}
+  */
+@@ -253,45 +258,23 @@
+ 		await fs.promises.copyFile(dllSrc, dllTrg)
+ 	} catch (e) {
+ 		console.log("no local", dllName, "found, using release from github")
+-		await downloadLatestMapirs(dllName, dllTrg)
++		await downloadMapirs(dllName, dllTrg)
+ 	}
+ }
+ 
+ /**
+- * get the latest mapirs.dll release from github.
+- * @param dllName {string} name of the file that should be downloaded from the latest release
++ * get the pinned mapirs.dll release from github.
++ * @param dllName {string} name of the file that should be downloaded from the pinned release
+  * @param dllTrg {string} path to put the downloaded file
+  * @returns {Promise<void>}
+  */
+-async function downloadLatestMapirs(dllName, dllTrg) {
+-	try {
+-		const { Octokit } = await import("@octokit/rest")
+-		const octokit = new Octokit()
+-		const opts = {
+-			owner: "tutao",
+-			repo: "mapirs",
+-		}
+-		console.log("getting latest mapirs release")
+-		const res = await octokit.request("GET /repos/{owner}/{repo}/releases/latest", opts)
+-		console.log("latest mapirs release", res.url)
+-		const asset_id = res.data.assets.find((a) => a.name.startsWith(dllName))?.id
+-		if (asset_id == null) {
+-			throw new Error(`Cannot find mapirs assert at ${res}`)
+-		}
+-		console.log("Downloading mapirs asset", asset_id)
+-		const assetResponse = await octokit.repos.getReleaseAsset({
+-			...opts,
+-			asset_id,
+-			headers: {
+-				Accept: "application/octet-stream",
+-			},
+-		})
+-		console.log("Writing mapirs asset")
+-		// @ts-ignore not clear how to check for response status so that ts is happy
+-		await fs.promises.writeFile(dllTrg, Buffer.from(assetResponse.data))
+-		console.log("Mapirs downloaded")
+-	} catch (e) {
+-		console.error("Failed to download mapirs!", e)
+-		throw e
+-	}
+-}
++async function downloadMapirs(dllName, dllTrg) {
++	const url = "https://github.com/tutao/mapirs/releases/download/mapirs-release-0.5.2/" + dllName
++	const response = await fetch(url)
++	if (!response.ok) throw new Error("Could not download " + url + ": " + response.status)
++	const data = Buffer.from(await response.arrayBuffer())
++	if (createHash("sha256").update(data).digest("hex") !== "9cdbc0ea8b260e90cba2f0cb06eaec5f7ba1f036c88520a66efd283e60c3c190") {
++		throw new Error("Unexpected SHA-256 for " + dllName)
++	}
++	await fs.promises.writeFile(dllTrg, data)
++}
+diff --git a/buildSrc/electron-package-json-template.js b/buildSrc/electron-package-json-template.js
+--- a/buildSrc/electron-package-json-template.js
++++ b/buildSrc/electron-package-json-template.js
+@@ -19,7 +19,13 @@
+  */
+ export default async function generateTemplate({ nameSuffix, version, updateUrl, iconPath, sign, notarize, unpacked, architecture }) {
+ 	const appName = "tutanota-desktop" + nameSuffix
+-	const unsignedWindowsBuild = process.platform === "win32" && unpacked && !updateUrl
++	const customWindowsBuild = process.platform === "win32" && !updateUrl
++	const releaseVersion = customWindowsBuild ? process.env.BETTERTUTA_VERSION : undefined
++	if (customWindowsBuild && (!unpacked || releaseVersion !== undefined)) {
++		if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(releaseVersion ?? "") || releaseVersion.split(".").some(part => Number(part) > 65535)) {
++			throw new Error("Set BETTERTUTA_VERSION to a three-part numeric Windows version (0-65535 per component).")
++		}
++	}
+ 	const appId = "de.tutao.tutanota" + nameSuffix
+ 	if (process.env.JENKINS_HOME && process.env.DEBUG_SIGN) throw new Error("Tried to DEBUG_SIGN in CI!")
+ 	const debugKey = process.env.DEBUG_SIGN ? readFileSync(path.join(process.env.DEBUG_SIGN, "test.pubkey"), { encoding: "utf8" }) : undefined
+@@ -40,7 +46,7 @@
+ 		appId: appId,
+ 		productName: nameSuffix.length > 0 ? nameSuffix.slice(1) + " Tuta" : "Tuta",
+ 		// name of the appImage
+-		artifactName: "${name}-${os}.${ext}",
++		artifactName: customWindowsBuild ? "BetterTuta-${version}-Windows-${arch}.${ext}" : "${name}-${os}.${ext}",
+ 		asarUnpack: "desktop/*.node",
+ 		afterSign: notarize ? "buildSrc/notarize.cjs" : undefined,
+ 		protocols: [
+@@ -50,7 +56,7 @@
+ 				role: "Editor",
+ 			},
+ 		],
+-		forceCodeSigning: sign && !unsignedWindowsBuild,
++		forceCodeSigning: sign && !customWindowsBuild,
+ 		publish: updateUrl
+ 			? {
+ 					provider: "generic",
+@@ -71,23 +77,22 @@
+ 			appimage: "1.0.2",
+ 		},
+ 		win: {
+-			signExecutable: !unsignedWindowsBuild,
++			signExecutable: !customWindowsBuild,
+ 			// relative to the project dir which is ./build/
+ 			extraFiles: ["mapirs.dll"],
+-			verifyUpdateCodeSignature: sign,
++			verifyUpdateCodeSignature: sign && !customWindowsBuild,
+ 			signExts: [".dll", ".node"],
+ 			signtoolOptions: {
+ 				sign: sign ? "./buildSrc/winsigner.cjs" : undefined,
+ 				signingHashAlgorithms: sign ? ["sha256"] : undefined,
+ 			},
+ 			target: [
+-				{
+-					target: unpacked ? "dir" : "nsis",
+-					arch: architecture,
+-				},
++				{ target: unpacked ? "dir" : "nsis", arch: architecture },
++				...(customWindowsBuild && !unpacked ? [{ target: "zip", arch: architecture }] : []),
+ 			],
+ 		},
+ 		nsis: {
++			differentialPackage: !customWindowsBuild,
+ 			oneClick: false,
+ 			perMachine: false,
+ 			createStartMenuShortcut: true,
+@@ -150,7 +155,7 @@
+ 	return {
+ 		name: appName,
+ 		main: "./bettertuta/main.js",
+-		version: version,
++		version: releaseVersion ?? version,
+ 		author: "Tutao GmbH",
+ 		description: "The desktop client for Tuta, the secure e-mail, calendar and drive service.",
+ 		type: "module",
+diff --git a/src/applications/common/desktop/DesktopMain.ts b/src/applications/common/desktop/DesktopMain.ts
+--- a/src/applications/common/desktop/DesktopMain.ts
++++ b/src/applications/common/desktop/DesktopMain.ts
+@@ -354,7 +354,7 @@
+ 		alarmStorage,
+ 		lang,
+ 		suspensionAwareFetch,
+-		app.getVersion(),
++		env.versionNumber,
+ 		nativeInstancePipeline,
+ 	)
+ 	const sseClient = new SseClient(desktopNet, new DesktopSseDelay(), schedulerImpl)
+@@ -364,7 +364,7 @@
+ 		sseClient,
+ 		alarmStorage,
+ 		desktopAlarmScheduler,
+-		app.getVersion(),
++		env.versionNumber,
+ 		suspensionAwareFetch,
+ 		dateProvider,
+ 		nativeInstancePipeline,

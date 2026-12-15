@@ -1,0 +1,14 @@
+diff --git a/src/applications/mail-app/settings/SettingsView.ts b/src/applications/mail-app/settings/SettingsView.ts
+--- a/src/applications/mail-app/settings/SettingsView.ts
++++ b/src/applications/mail-app/settings/SettingsView.ts
+@@ -601,7 +601,7 @@
+ 		const isUpgrading = this._currentViewer instanceof SubscriptionSettingsViewer && this._currentViewer.isUpgradeVisible
+-		if (isUpgrading && this.viewSlider === this.standardViewSlider) {
+-			// Give the shared plan selector room to position personal and business plans within the same page.
++		const useTwoColumns = isUpgrading || this._selectedFolder === betterTutaSettings
++		if (useTwoColumns && this.viewSlider === this.standardViewSlider) {
+ 			this.viewSlider = new ViewSlider([this._settingsFoldersColumn, this._settingsColumn], WindowFacadeSingleton.windowFacade)
+-		} else if (!isUpgrading) {
++		} else if (!useTwoColumns) {
+ 			this.viewSlider = this.standardViewSlider
+ 		}

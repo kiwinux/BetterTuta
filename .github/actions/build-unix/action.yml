@@ -1,0 +1,71 @@
+name: Build BetterTuta for macOS or Linux
+description: Build and verify one Universal DMG or native AppImage.
+inputs:
+  version:
+    description: BetterTuta version (major.minor.patch)
+    required: true
+  architecture:
+    description: universal on macOS, x64 or arm64 on Linux
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./build/tuta/.github/shared/setup-rust
+      env:
+        rust-targets: ${{ inputs.architecture == 'universal' && 'wasm32-unknown-unknown x86_64-apple-darwin aarch64-apple-darwin' || 'wasm32-unknown-unknown' }}
+    - uses: emscripten-core/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021
+      with:
+        version: 3.1.59
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version-file: build/tuta/.nvmrc
+    - run: npm ci
+      shell: bash
+    - run: npm ci
+      shell: bash
+      working-directory: build/tuta
+    - run: node scripts/prepare.mjs --apply-only
+      shell: bash
+    - name: Install both macOS targets for SQLCipher's Rust toolchain
+      if: inputs.architecture == 'universal'
+      shell: bash
+      working-directory: build/tuta/node_modules/@signalapp/sqlcipher
+      run: rustup toolchain install "$(cat rust-toolchain)" --profile minimal --target x86_64-apple-darwin,aarch64-apple-darwin
+    - name: Build desktop package
+      shell: bash
+      working-directory: build/tuta
+      env:
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+        PACKAGE_ARCH: ${{ inputs.architecture }}
+      run: node --max-old-space-size=6144 desktop prod --custom-desktop-release --disable-minify --architecture "$PACKAGE_ARCH"
+    - name: Verify package architecture and macOS signature
+      id: package
+      shell: bash
+      env:
+        BETTERTUTA_VERSION: ${{ inputs.version }}
+        PACKAGE_ARCH: ${{ inputs.architecture }}
+      run: |
+        package=$(node --input-type=module -e 'import { packageName } from "./src/main/ReleasePackages.js"; console.log(packageName(process.env.BETTERTUTA_VERSION, process.platform + "-" + process.env.PACKAGE_ARCH))')
+        file="build/tuta/artifacts/desktop/$package"
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          mount="$RUNNER_TEMP/dmg"
+          mkdir "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$file"
+          trap 'hdiutil detach "$mount"' EXIT
+          app=("$mount"/*.app)
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${app[0]}/Contents/Info.plist")
+          lipo "${app[0]}/Contents/MacOS/$executable" -verify_arch x86_64 arm64
+          codesign --verify --deep --strict --all-architectures "${app[0]}"
+          codesign -dv --verbose=4 "${app[0]}" 2>&1 | grep -F 'Signature=adhoc'
+        else
+          machine=x86-64
+          if [[ "$PACKAGE_ARCH" == arm64 ]]; then machine=aarch64; fi
+          file -b "$file" | grep -F "$machine"
+        fi
+        echo "file=$file" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: desktop-${{ inputs.architecture }}
+        path: ${{ steps.package.outputs.file }}
+        compression-level: 0
+        if-no-files-found: error

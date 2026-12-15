@@ -1,0 +1,82 @@
+:root {
+  color-scheme: var(--bt-scheme, light dark);
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  --text-base: 1rem;
+  --text-secondary: 0.875rem;
+  --text-caption: 0.75rem;
+  font-size: 100%;
+  line-height: 1.428571429;
+  color: var(--bt-on-surface, CanvasText);
+  background: var(--bt-surface-container, Canvas);
+  --wine: var(--bt-primary, Highlight);
+  --rose: var(--bt-primary-container, ButtonFace);
+  --muted: var(--bt-on-surface-variant, CanvasText);
+  --line: var(--bt-outline-variant, ButtonBorder);
+  --paper: var(--bt-surface, Canvas);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; min-width: 0 }
+button, input, select { font: inherit }
+button { cursor: pointer; color: inherit }
+:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px }
+button:focus:not(:focus-visible) { outline: none }
+h1, h2, h3, p { margin: 0; font-weight: normal }
+button, input { touch-action: manipulation }
+.button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px; border-radius: 8px; color: inherit; border: 1px solid var(--line); background: transparent }
+.button:not(:disabled):hover { background: var(--bt-state-bg-hover, ButtonFace) }
+.button:not(:disabled):active { background: var(--bt-state-bg-active, ButtonFace) }
+.button.primary { background: var(--wine); color: var(--bt-on-primary, HighlightText); border-color: var(--wine) }
+.button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--wine) 92%, var(--bt-on-primary, HighlightText)) }
+.button:disabled { color: color-mix(in srgb, var(--bt-on-surface, CanvasText) 38%, transparent); background: color-mix(in srgb, var(--bt-on-surface, CanvasText) 10%, transparent); border-color: transparent; cursor: not-allowed }
+.plugin-icon { width: 44px; height: 44px; background: var(--bt-surface-container, Canvas); color: var(--bt-on-surface-variant, CanvasText); border-radius: 8px; display: grid; place-items: center }
+.plugin-icon img { width: 25px; height: 25px; object-fit: contain }
+.plugin-icon:empty::before { content: ""; width: 25px; height: 25px; background: currentColor; mask: url("plugin.svg") center / contain no-repeat }
+
+#settings-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; background: var(--paper) }
+.settings-head, .settings-actions, .settings-actions > div { display: flex; align-items: center; gap: 12px }
+.settings-head { padding: 16px 24px; border-bottom: 1px solid var(--line) }
+.settings-head h1 { font-size: 1.4rem }
+.settings-version { color: var(--muted); font-size: var(--text-secondary) }
+.settings-layout { display: grid; grid-template-columns: minmax(140px, 24%) minmax(0, 1fr); min-height: 0 }
+.settings-layout nav { padding: 16px 8px; overflow: auto; border-inline-end: 1px solid var(--line); background: var(--bt-surface-container, Canvas) }
+.settings-layout nav button { display: block; width: 100%; padding: 12px 16px; border: 0; border-radius: 8px; background: transparent; text-align: start }
+.settings-layout nav button:hover { background: var(--bt-state-bg-hover, ButtonFace) }
+.settings-layout nav button:focus-visible { background: var(--bt-state-bg-focus, ButtonFace) }
+.settings-layout nav button[aria-current="true"] { color: var(--bt-on-primary-container, CanvasText); background: var(--rose); font-weight: 600 }
+.settings-content { overflow: auto; padding: 24px }
+.settings-content h2 { font-size: 1.4rem; margin-bottom: 8px }
+.setting-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.setting-row small { display: none; color: var(--muted); font-size: var(--text-caption) }
+.mixed-impact .setting-row small:not(:empty) { display: block }
+.setting-row select, .setting-row input:not([type="checkbox"]) { max-width: 100%; min-width: 100px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: inherit; background: var(--paper); caret-color: var(--wine) }
+.setting-row select:focus, .setting-row input:not([type="checkbox"]):focus { background: var(--bt-surface-container-high, Canvas) }
+.setting-row input[aria-invalid="true"] { color: var(--bt-on-error-container, CanvasText); background: var(--bt-error-container, Canvas); border-color: currentColor }
+.setting-row input[type="checkbox"] { appearance: none; display: inline-flex; align-items: center; width: 52px; height: 30px; padding: 0 8px; margin: 0; border: 2px solid var(--bt-outline, GrayText); border-radius: 32px; background: var(--bt-surface-container-high, Canvas); cursor: pointer }
+.setting-row input[type="checkbox"]::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--bt-outline, GrayText) }
+.setting-row input[type="checkbox"]:checked { border-color: var(--wine); background: var(--wine) }
+.setting-row input[type="checkbox"]:checked::before { background: var(--bt-on-primary, HighlightText); transform: translateX(16px) }
+@media (prefers-reduced-motion: no-preference) {
+  .settings-content > section:not([hidden]) { animation: bt-settings-enter 200ms ease-out }
+  @keyframes bt-settings-enter { from { opacity: .3; translate: 0 8px } }
+  .setting-row input[type="checkbox"], .setting-row input[type="checkbox"]::before { transition: background-color 200ms ease-out, transform 200ms ease-out }
+}
+.preview-heading { margin: 20px 0 8px; font-weight: 600; font-size: 1rem }
+.settings-preview { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: 14px }
+.settings-preview p { color: var(--muted); font-size: var(--text-secondary) }
+.settings-actions { flex-wrap: wrap; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--line) }
+.settings-actions > div { margin-inline-start: auto }
+#setting-impact { color: var(--muted); font-size: var(--text-secondary) }
+@media (max-width: 540px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) }
+  .settings-layout nav { display: flex; gap: 4px; padding: 6px 10px; border-inline-end: 0; border-bottom: 1px solid var(--line) }
+  .settings-layout nav button { width: auto; white-space: nowrap }
+  .settings-content { padding: 12px 16px }
+}
+
+.settings-head h1, .setting-row > span { min-width: 0; overflow-wrap: anywhere }
+.plugin-icon { flex: none }
+.settings-preview { margin: 0; flex-wrap: wrap }
+.settings-preview img { display: block; max-width: 100%; max-height: 240px; object-fit: contain }
+.settings-preview figcaption { color: var(--muted); font-size: var(--text-secondary) }
+.settings-actions [role=alert] { color: var(--bt-error, CanvasText); font-size: var(--text-secondary) }

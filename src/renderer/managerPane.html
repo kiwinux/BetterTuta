@@ -1,0 +1,54 @@
+<section class="bt-manager">
+	<header class="page-header">
+		<h1 data-i18n="title"></h1>
+		<div class="tools">
+			<span class="local-install"></span>
+			<div class="menu-anchor">
+				<button type="button" class="button base-button-md tutaui-button-outline state-bg" aria-haspopup="menu" aria-expanded="false"><span data-icon="GearWheelFilled"></span><span data-i18n="menu"></span><span data-icon="ChevronDown"></span></button>
+				<div class="bt-menu-popup elevated-bg" role="menu" popover>
+					<button type="button" role="menuitemcheckbox" aria-checked="false" data-command="autoUpdate"><span class="check-slot" data-icon="Checkmark"></span><span data-i18n="autoUpdate"></span></button>
+					<button type="button" role="menuitem" data-command="catalogRefresh"><span data-i18n="refresh"></span></button>
+					<button type="button" role="menuitem" data-command="openConsole" aria-keyshortcuts="Control+Shift+I"><span data-i18n="openConsole"></span></button>
+					<hr>
+					<button type="button" role="menuitem" data-command="reloadWindow"><span data-i18n="reloadWindow"></span></button>
+					<button type="button" role="menuitem" data-command="restart"><span data-i18n="restart"></span></button>
+					<hr>
+					<button type="button" role="menuitem" data-command="exportPlugins"><span data-i18n="exportPlugins"></span></button>
+					<button type="button" role="menuitem" data-command="importPlugins"><span data-i18n="importPlugins"></span></button>
+					<hr>
+					<button type="button" role="menuitem" data-command="exportSettings"><span data-i18n="exportSettings"></span></button>
+					<button type="button" role="menuitem" data-command="importSettings"><span data-i18n="importSettings"></span></button>
+				</div>
+			</div>
+		</div>
+	</header>
+	<div class="tabs" role="tablist">
+		<button type="button" role="tab" data-tab="installed" aria-selected="true"><span data-i18n="installed"></span><span class="count"></span></button>
+		<button type="button" role="tab" data-tab="catalog" aria-selected="false" tabindex="-1" data-i18n="browse"></button>
+	</div>
+	<section class="bt-tab-panel" role="tabpanel" data-tab="installed">
+		<div class="list-toolbar">
+			<div class="search-tools">
+				<div class="search"></div>
+			</div>
+			<div class="list-filters" role="group">
+				<span data-filter="category"></span>
+				<span data-filter="status"></span>
+				<button class="clear-filters base-button-sm tutaui-button-ghost" type="button" hidden data-i18n="clear"></button>
+				<span class="installed-counts caption"></span>
+			</div>
+			<span class="repo" hidden></span>
+		</div>
+		<div class="bt-notices"></div>
+		<p class="bt-error" role="alert"></p>
+		<div class="bt-pending" role="status" hidden>
+			<div><strong></strong><span class="bt-pending-message"></span></div><button type="button" class="button base-button-sm tutaui-button-outline state-bg"></button>
+		</div>
+		<ul class="bt-list" tabindex="0"></ul>
+	</section>
+	<footer class="environment">
+		<span class="flex items-center gap-8"><span class="status-dot" aria-hidden="true"></span><span class="bettertuta-version"></span></span>
+		<span class="tuta-version"></span>
+	</footer>
+	<div class="bt-job-toast" popover="manual" role="status"><span class="toast-message"></span> <span class="toast-count"></span><progress></progress></div>
+</section>

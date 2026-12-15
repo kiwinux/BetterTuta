@@ -1,0 +1,50 @@
+body { height: 100dvh; display: flex; flex-direction: column; background: var(--paper) }
+header, footer { padding: 12px 20px; background: var(--bt-surface-container, Canvas) }
+h1 { font-size: 1.3rem }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 16px; border-block: 1px solid var(--line) }
+.toolbar input, select { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; min-height: 32px; padding: 3px 8px }
+.toolbar input { flex: 1 1 140px; min-width: 80px }
+.toolbar .button { min-height: 32px; padding: 3px 8px }
+.toolbar, footer p, #omitted { font-size: var(--text-secondary) }
+main { min-height: 50px; flex: 1; overflow: auto; padding: 8px 12px; scrollbar-color: var(--bt-outline, GrayText) transparent }
+main, .prompt { font: .875rem/1.55 ui-monospace, Consolas, monospace }
+.entry { padding: 3px 8px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; user-select: text }
+.transcript-row, .prompt { display: grid; grid-template-columns: 1ch minmax(0, 1fr); column-gap: 8px; align-items: start }
+.direction-marker { color: var(--muted); white-space: pre }
+.entry[data-kind=warn] { background: var(--bt-warning-container, Canvas); color: var(--bt-on-warning-container, CanvasText) }
+.entry[data-kind=error] { background: var(--bt-error-container, Canvas); color: var(--bt-on-error-container, CanvasText) }
+.entry[data-kind=input] { border-top: 1px solid var(--line); margin-top: 4px; border-radius: 0 }
+.entry[data-kind=result], #empty, #omitted, footer p { color: var(--muted) }
+.console-value { min-width: 0; white-space: normal; color: var(--bt-on-surface, CanvasText) }
+.value-row { position: relative; padding: 2px 6px 2px 18px; min-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px }
+.transcript-row > .console-value > .value-row { padding-top: 0 }
+.transcript-row > .console-value > div.value-row { padding-inline-start: 0 }
+summary.value-row { list-style: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+summary.value-row::before { content: ""; position: absolute; inset-inline-start: 4px; top: calc(2px + .775em); width: 7px; height: 9px; background: var(--muted); clip-path: polygon(0 0, 100% 50%, 0 100%); transform: translateY(-50%) }
+.transcript-row > details > summary.value-row::before { top: .775em }
+details[open] > summary.value-row::before { transform: translateY(-50%) rotate(90deg) }
+details[open] > summary.value-row { white-space: pre-wrap }
+summary.value-row:hover, .more-properties:hover { background: var(--bt-state-bg-hover, ButtonFace) }
+.value-children { margin: 2px 0 4px 7px; padding-inline-start: 12px; border-inline-start: 1px solid var(--line) }
+.value-children pre { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
+.property-key { color: var(--bt-on-surface, CanvasText); font-weight: 600 }
+.internal-key, .inspection-status, [data-value-type=undefined], [data-value-type=null] { color: var(--muted) }
+[data-value-type=string] { color: var(--bt-success, CanvasText) }
+[data-value-type=boolean], [data-value-type=number], [data-value-type=bigint] { color: var(--bt-primary, Highlight) }
+[data-value-type=error] { color: var(--bt-error, CanvasText) }
+[data-value-type=getter], [data-value-type=range] { color: var(--muted); font-style: italic }
+[data-preview-type=key] { color: color-mix(in srgb, var(--wine) 78%, var(--muted)) }
+[data-preview-type=string] { color: color-mix(in srgb, var(--bt-success, CanvasText) 75%, var(--bt-on-surface, CanvasText)) }
+[data-preview-type=number], [data-preview-type=bigint] { color: color-mix(in srgb, var(--bt-tertiary, var(--wine)) 85%, var(--muted)) }
+[data-preview-type=boolean] { color: color-mix(in srgb, var(--bt-secondary, var(--wine)) 85%, var(--muted)) }
+[data-preview-type=null], [data-preview-type=undefined], [data-preview-type=accessor] { color: var(--muted) }
+.more-properties { padding: 4px 8px; color: var(--wine); background: transparent; border: 0; border-radius: 4px; font: inherit }
+#omitted { padding: 4px 20px }
+#empty { padding: 6px 8px }
+.prompt { color: var(--wine); padding: 8px 20px; border-top: 1px solid var(--line) }
+textarea { max-height: 25vh; field-sizing: content; padding: 0; font: inherit; color: var(--bt-on-surface, CanvasText); background: var(--paper); resize: none; border: 0; min-width: 0 }
+footer.setting-row { border-top: 1px solid var(--line); padding: 10px 20px; flex-wrap: nowrap; align-items: flex-start }
+footer label { font-weight: 600 }
+footer p { margin-top: 3px; overflow-wrap: anywhere }
+#failure { color: var(--bt-error, CanvasText) }
+#failure:empty { display: none }

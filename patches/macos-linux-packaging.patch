@@ -1,0 +1,71 @@
+diff --git a/buildSrc/electron-package-json-template.js b/buildSrc/electron-package-json-template.js
+--- a/buildSrc/electron-package-json-template.js
++++ b/buildSrc/electron-package-json-template.js
+@@ -20,10 +20,10 @@
+ export default async function generateTemplate({ nameSuffix, version, updateUrl, iconPath, sign, notarize, unpacked, architecture }) {
+ 	const appName = "tutanota-desktop" + nameSuffix
+ 	const customWindowsBuild = process.platform === "win32" && !updateUrl
+-	const releaseVersion = customWindowsBuild ? process.env.BETTERTUTA_VERSION : undefined
+-	if (customWindowsBuild && (!unpacked || releaseVersion !== undefined)) {
++	const releaseVersion = !updateUrl ? process.env.BETTERTUTA_VERSION : undefined
++	if (releaseVersion !== undefined || (customWindowsBuild && !unpacked)) {
+ 		if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(releaseVersion ?? "") || releaseVersion.split(".").some(part => Number(part) > 65535)) {
+-			throw new Error("Set BETTERTUTA_VERSION to a three-part numeric Windows version (0-65535 per component).")
++			throw new Error("Set BETTERTUTA_VERSION to a three-part numeric version (0-65535 per component).")
+ 		}
+ 	}
+ 	const appId = "de.tutao.tutanota" + nameSuffix
+@@ -101,7 +101,10 @@
+ 			include: path.join("..", "..", "buildSrc", "windows-installer.nsh"),
+ 			warningsAsErrors: true,
+ 		},
++		dmg: { writeUpdateInfo: !!updateUrl },
+ 		mac: {
++			identity: !updateUrl ? "-" : undefined,
++			artifactName: releaseVersion ? "BetterTuta-${version}-macOS-${arch}.${ext}" : undefined,
+ 			hardenedRuntime: true,
+ 			type: "distribution",
+ 			gatekeeperAssess: false,
+@@ -126,10 +129,7 @@
+ 			target: unpacked
+ 				? [{ target: "dir", arch: architecture }]
+ 				: [
+-						{
+-							target: "zip",
+-							arch: architecture,
+-						},
++						...(updateUrl ? [{ target: "zip", arch: architecture }] : []),
+ 						{
+ 							target: "dmg",
+ 							arch: architecture,
+@@ -137,6 +137,7 @@
+ 					],
+ 		},
+ 		linux: {
++			artifactName: releaseVersion ? "BetterTuta-${version}-Linux-${arch}.${ext}" : undefined,
+ 			// name of the unpacked executable inside the AppImage/Flatpak,
+ 			// defaults to productName if not specified
+ 			executableName: appName,
+diff --git a/buildSrc/buildUtils.js b/buildSrc/buildUtils.js
+--- a/buildSrc/buildUtils.js
++++ b/buildSrc/buildUtils.js
+@@ -112,6 +112,7 @@
+ 		case "x64":
+ 			return true
+ 		case "arm64":
++			return ["darwin", "linux"].includes(platformName.toLowerCase())
+ 		case "universal":
+ 			return platformName.toLowerCase() === "darwin"
+ 		default:
+diff --git a/src/app-kit/mimimi/make.js b/src/app-kit/mimimi/make.js
+--- a/src/app-kit/mimimi/make.js
++++ b/src/app-kit/mimimi/make.js
+@@ -22,7 +22,7 @@
+ 			usePowerShell()
+ 			return ["x86_64-pc-windows-msvc"]
+ 		case "Linux":
+-			return ["x86_64-unknown-linux-gnu"]
++			return [process.arch === "arm64" ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu"]
+ 		case "Darwin":
+ 			return ["x86_64-apple-darwin", "aarch64-apple-darwin"]
+ 		default:
