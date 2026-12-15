@@ -61,7 +61,7 @@
 
 ## Getting started
 
-BetterTuta **v1.0.0** · Based on Tuta Desktop **v376.261210.1** · [View releases](https://github.com/kiwinux/BetterTuta/releases/latest)
+Latest release **v1.0.0** · Based on Tuta Desktop **v376.261210.1** · [View releases](https://github.com/kiwinux/BetterTuta/releases/latest)
 
 | Platform | Architecture | Package |
 | --- | --- | --- |
