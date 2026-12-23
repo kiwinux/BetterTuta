@@ -18,7 +18,7 @@
   <a href="https://github.com/kiwinux/BetterTuta/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-246CA7?style=flat-square&amp;labelColor=343B46&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoNy41djcuNUgwek04LjUgMEgxNnY3LjVIOC41ek0wIDguNWg3LjVWMTZIMHpNOC41IDguNUgxNlYxNkg4LjV6Ii8%2BPC9zdmc%2B&amp;logoColor=white" height="22" alt="Download BetterTuta for Windows x64"></a>
   <a href="https://github.com/kiwinux/BetterTuta/releases/latest"><img src="https://img.shields.io/badge/macOS-ARM64_%C2%B7_x64-63567E?style=flat-square&amp;labelColor=343B46&amp;logo=apple&amp;logoColor=white" height="22" alt="Download BetterTuta for macOS on ARM64 or x64"></a>
   <a href="https://github.com/kiwinux/BetterTuta/releases/latest"><img src="https://img.shields.io/badge/Linux-ARM64_%C2%B7_x64-896019?style=flat-square&amp;labelColor=343B46&amp;logo=linux&amp;logoColor=white" height="22" alt="Download BetterTuta for Linux on ARM64 or x64"></a>
-  <a href="https://github.com/tutao/tutanota/commit/ace6a3d4f22a412607271636b0564d0ac19ea59c"><img src="https://img.shields.io/badge/Tuta-376.261210.1-850122?style=flat-square&amp;labelColor=343B46&amp;logo=tuta&amp;logoColor=white" height="22" alt="Based on Tuta Desktop 376.261210.1"></a>
+  <a href="https://github.com/tutao/tutanota/commit/063b6b1c44ffa0579b7c243c07c5999874735054"><img src="https://img.shields.io/badge/Tuta-377.261215.0-850122?style=flat-square&amp;labelColor=343B46&amp;logo=tuta&amp;logoColor=white" height="22" alt="Based on Tuta Desktop 377.261215.0"></a>
   <a href="https://github.com/kiwinux/BetterTuta-Plugins"><img src="https://img.shields.io/badge/Plugins-Catalog-236D60?style=flat-square&amp;labelColor=343B46&amp;logo=github&amp;logoColor=white" height="22" alt="Browse the plugin catalog"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL_v3-395F86?style=flat-square&amp;labelColor=343B46" height="22" alt="License GPL v3"></a>
 </p>
@@ -61,15 +61,15 @@
 
 ## Getting started
 
-Latest release **v1.0.0** · Based on Tuta Desktop **v376.261210.1** · [View releases](https://github.com/kiwinux/BetterTuta/releases/latest)
+Latest release **v1.0.1** · Based on Tuta Desktop **v377.261215.0** · [View releases](https://github.com/kiwinux/BetterTuta/releases/latest)
 
 | Platform | Architecture | Package |
 | --- | --- | --- |
-| Windows | x64 | [`BetterTuta-1.0.0-Windows-x64.exe`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.0/BetterTuta-1.0.0-Windows-x64.exe) |
-| Windows (portable) | x64 | [`BetterTuta-1.0.0-Windows-x64.zip`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.0/BetterTuta-1.0.0-Windows-x64.zip) |
-| macOS | Apple silicon and Intel | [`BetterTuta-1.0.0-macOS-universal.dmg`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.0/BetterTuta-1.0.0-macOS-universal.dmg) |
-| Linux | x64 | [`BetterTuta-1.0.0-Linux-x86_64.AppImage`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.0/BetterTuta-1.0.0-Linux-x86_64.AppImage) |
-| Linux | ARM64 | [`BetterTuta-1.0.0-Linux-arm64.AppImage`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.0/BetterTuta-1.0.0-Linux-arm64.AppImage) |
+| Windows | x64 | [`BetterTuta-1.0.1-Windows-x64.exe`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.1/BetterTuta-1.0.1-Windows-x64.exe) |
+| Windows (portable) | x64 | [`BetterTuta-1.0.1-Windows-x64.zip`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.1/BetterTuta-1.0.1-Windows-x64.zip) |
+| macOS | Apple silicon and Intel | [`BetterTuta-1.0.1-macOS-universal.dmg`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.1/BetterTuta-1.0.1-macOS-universal.dmg) |
+| Linux | x64 | [`BetterTuta-1.0.1-Linux-x86_64.AppImage`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.1/BetterTuta-1.0.1-Linux-x86_64.AppImage) |
+| Linux | ARM64 | [`BetterTuta-1.0.1-Linux-arm64.AppImage`](https://github.com/kiwinux/BetterTuta/releases/download/v1.0.1/BetterTuta-1.0.1-Linux-arm64.AppImage) |
 
 [Verify a download](docs/security.md#verify-a-download) · [Installation and updates](docs/user-guide.md) · [Troubleshooting](docs/troubleshooting.md)
 
