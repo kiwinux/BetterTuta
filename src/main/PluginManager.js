@@ -210,6 +210,7 @@ export class PluginManager {
 			stateUnavailable: !this.store.loaded,
 			logEpoch: this.logs.epoch,
 			catalogError: this.catalogError,
+			updatingAll: !!this.updatingAll,
 			blockListError: this.blockListError,
 			securityRestartRequired: !!this.generations.get(this.contexts.get("main")?.transformVersion)?.revokedMain,
 			securityReloadVersions: [...this.generations].filter(([, generation]) => generation.revokedWeb).map(([version]) => version),
@@ -324,21 +325,56 @@ export class PluginManager {
 		if (reason) throw new Error("Plugin " + id + " is blocked: " + reason)
 	}
 
-	async updateEligible(onlyId) {
-		if (this.safeMode || this.catalogError || this.store.state.autoUpdate !== true) return
-		const updates = [...this.catalog.values()].filter(({ manifest }) =>
-			(!onlyId || onlyId === manifest.id) && !this.settingsEditors.has(manifest.id) && this.canUpdate(this.plugins.get(manifest.id), manifest, true))
-		const results = await Promise.allSettled(updates.map(({ manifest }) => this.installFromCatalog(manifest.id, true)))
-		const failure = results.find(result => result.status === "rejected")
-		if (failure) throw failure.reason
+	async refreshCatalog(method) {
+		const policy = method === "catalogUpdateAll" || (method === "catalogRefresh" && (this.localCatalog || this.blockListError))
+			? this.syncBlockRules() : undefined
+		try {
+			await this.serialize(async () => {
+				if (method === "catalogBrowse" && this.catalogLoaded) return
+				await this.readCatalog()
+				if (this.catalogError) { this.notify(); throw new Error(this.catalogError) }
+				await this.refresh()
+			})
+		} finally {
+			await policy
+			await this.startBlockSync()
+		}
 	}
 
-	async installFromCatalog(id, automatic = false) {
+	async updateAll() {
+		await this.refreshCatalog("catalogUpdateAll")
+		if (this.blockListError) throw new Error(this.blockListError)
+		return this.updateEligible(undefined, "all")
+	}
+
+	async updateEligible(onlyId, source = "automatic") {
+		const automatic = source === "automatic"
+		if (this.safeMode || this.catalogError || (automatic && !this.store.state.autoUpdate)) return
+		const updates = [...this.catalog.values()].filter(({ manifest }) =>
+			(!onlyId || onlyId === manifest.id) && this.canUpdate(this.plugins.get(manifest.id), manifest, automatic))
+		const summary = { updated: 0, staged: 0, skipped: false }
+		const results = await Promise.allSettled(updates.map(async ({ manifest: { id, version } }) => {
+			if (this.settingsEditors.has(id)) {
+				summary.skipped = true
+				return
+			}
+			await this.installFromCatalog(id, source)
+			if (this.store.state.pendingUpdates?.[id]?.version === version) summary.staged++
+			else if (this.plugins.get(id)?.metadata.version === version) summary.updated++
+			else if (this.settingsEditors.has(id)) summary.skipped = true
+		}))
+		const failure = results.find(result => result.status === "rejected")
+		if (failure) throw failure.reason
+		return summary
+	}
+
+	async installFromCatalog(id, source = "single") {
 		if (this.jobs.has(id)) return this.jobs.get(id).promise
 		if (this.repositoryCatalog) {
-			await this.syncBlockRules()
+			if (source !== "all") await this.syncBlockRules()
 			if (this.blockListError) throw new Error(this.blockListError)
 		}
+		const automatic = source === "automatic"
 		const record = this.catalog.get(id)
 		if (!record) throw new Error("Catalog plugin not found")
 		if (this.repositoryCatalog && this.catalogError) throw new Error(this.catalogError)
@@ -354,10 +390,11 @@ export class PluginManager {
 			const current = inspectPackage(files)
 			if (current.revision !== record.revision || current.revision !== this.catalog.get(id)?.revision) throw new Error("Catalog plugin changed. Refresh the catalog.")
 			return inspectPackage(files, current.manifest, true)
-		} }], true, automatic)
+		} }], true, source)
 	}
 
-	enqueuePackages(requests, replace, automatic = false) {
+	enqueuePackages(requests, replace, source = "single") {
+		const automatic = source === "automatic"
 		const pending = requests.filter(({ manifest }) => !this.jobs.has(manifest.id))
 		const duplicates = requests.flatMap(({ manifest }) => this.jobs.has(manifest.id) ? [this.jobs.get(manifest.id).promise] : [])
 		if (pending.length) {
@@ -373,6 +410,7 @@ export class PluginManager {
 							this.jobs.get(pkg.manifest.id).record.total = pkg.fileSize
 							this.assertAllowed(pkg.manifest.id, pkg.manifest, "install")
 							const existing = this.plugins.get(pkg.manifest.id)
+							if (source === "all" && (!existing || this.settingsEditors.has(existing.id))) continue
 							if (existing && !automatic && pending[index].load && !this.canUpdate(existing, pkg.manifest)) {
 								throw new Error("Installed plugin changed. Refresh the plugin list.")
 							}
@@ -732,19 +770,19 @@ export class PluginManager {
 				else this.notify()
 			}
 		})
-		if (method === "catalogRefresh" || method === "catalogBrowse") {
-			const policy = method === "catalogRefresh" && (this.localCatalog || this.blockListError) ? this.syncBlockRules() : undefined
-			try {
-				await this.serialize(async () => {
-					if (method === "catalogBrowse" && this.catalogLoaded) return
-					await this.readCatalog()
-					if (this.catalogError) { this.notify(); throw new Error(this.catalogError) }
-					await this.refresh()
+		if (method === "catalogUpdateAll") {
+			if (this.safeMode || !this.plugins.size) return
+			if (!this.updatingAll) {
+				this.updatingAll = this.updateAll().finally(() => {
+					this.updatingAll = undefined
+					this.notify()
 				})
-			} finally {
-				await policy
-				await this.startBlockSync()
+				this.notify()
 			}
+			return this.updatingAll
+		}
+		if (method === "catalogRefresh" || method === "catalogBrowse") {
+			await this.refreshCatalog(method)
 			await this.updateEligible()
 			return this.snapshot()
 		}

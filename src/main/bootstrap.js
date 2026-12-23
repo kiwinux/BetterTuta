@@ -133,7 +133,7 @@ globalThis.__betterTutaAsset = async url => {
 const pending = new Map()
 const rendererCommands = new Set([
 	"snapshot", "index", "contexts", "report", "call", "style", "settings", "pluginLogs",
-	"catalogDetail", "catalogBrowse", "catalogRefresh", "catalogInstall",
+	"catalogDetail", "catalogBrowse", "catalogRefresh", "catalogInstall", "catalogUpdateAll",
 	"autoUpdate", "setCompatibilityMode", "enable", "reload", "remove",
 ])
 const trackedContents = new Map()

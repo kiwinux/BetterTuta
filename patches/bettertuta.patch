@@ -128,14 +128,6 @@ index ec86f81..f2a6d30 100644
  			commonjs({
  				exclude: "src/**",
  			}),
-diff --git a/buildSrc/desktop.js b/buildSrc/desktop.js
---- a/buildSrc/desktop.js
-+++ b/buildSrc/desktop.js
-@@ -35,3 +35,3 @@
- 		)
--			.makeOptionMandatory(false)
-+			.preset("")
- 			.choices(["", "localhost"]),
 diff --git a/buildSrc/electron-package-json-template.js b/buildSrc/electron-package-json-template.js
 index 725a9dd..21386cb 100644
 --- a/buildSrc/electron-package-json-template.js

@@ -655,6 +655,72 @@ test("catalog jobs report sequential progress, coalesce duplicates and update ex
 	} finally { await reopened.close() }
 })
 
+test("Update all refreshes installed plugins once, preserves preferences and leaves deferred updates pending", async t => {
+	const { manager, catalog, root } = await workspace(t)
+	const ids = ["active", "off", "editing", "reload", "restart", "blocked", "unsupported", "current"]
+	for (const id of ids) {
+		const file = await writePackage(path.join(root, "originals"), id, "1")
+		await manager.command("install", { path: file })
+	}
+	await manager.command("enable", { id: "active", enabled: true })
+	await manager.command("settings", { id: "active", key: "retained", value: 42 })
+	manager.settingsEditors.add("editing")
+	for (const id of ["active", "off", "editing", "uninstalled"]) await writePackage(catalog, id, "2")
+	for (const apply of ["reload", "restart"]) await writePackage(catalog, apply, "2", { apply })
+	await writePackage(catalog, "current", "1")
+	await writePackage(catalog, "unsupported", "2", { strictCompatibility: true, compatible: ["1"] })
+	await writePackage(catalog, "blocked", "2", { securityAdvisory: { reason: "Withdrawn" } })
+	const refresh = t.mock.method(manager, "readCatalog")
+	const first = manager.command("catalogUpdateAll")
+	assert.equal(manager.snapshot().updatingAll, true)
+	const results = await Promise.all([first, manager.command("catalogUpdateAll")])
+	assert.deepEqual(results, Array(2).fill({ updated: 2, staged: 2, skipped: true }))
+	assert.equal(refresh.mock.callCount(), 1)
+	const state = manager.snapshot()
+	assert.equal(state.autoUpdate, false)
+	assert.equal(state.updatingAll, false)
+	assert.equal(state.plugins.length, ids.length)
+	const plugin = id => state.plugins.find(item => item.id === id)
+	assert.partialDeepStrictEqual(plugin("active"), { version: "2", enabled: true, settings: { retained: 42 } })
+	assert.partialDeepStrictEqual(plugin("off"), { version: "2", enabled: false })
+	for (const id of ["editing", "blocked", "unsupported", "current"]) assert.equal(plugin(id).version, "1")
+	for (const mode of ["reload", "restart"]) {
+		assert.deepEqual(plugin(mode).pendingUpdate, { version: "2", mode })
+		assert.equal(manager.store.state.pendingUpdates[mode].automatic, false)
+	}
+	manager.settingsEditors.delete("editing")
+	assert.deepEqual(await manager.command("catalogUpdateAll"), { updated: 1, staged: 0, skipped: false })
+	assert.deepEqual(await manager.command("catalogUpdateAll"), { updated: 0, staged: 0, skipped: false })
+})
+
+test("Update all checks a fresh block list before downloading and continues after an individual failure", async t => {
+	const { manager, root, options, profile } = await workspace(t)
+	await manager.close()
+	const installedDirectory = path.join(root, "installed")
+	const repository = path.join(root, "repository")
+	const plugins = ["blocked", "broken", "valid"].map(id => ({ id, name: id, version: "2" }))
+	for (const { id } of plugins) {
+		await writePackage(installedDirectory, id, "1")
+		if (id !== "broken") await writePackage(path.join(repository, "plugins"), id, "2")
+	}
+	await fs.writeFile(path.join(repository, "catalog.json"), JSON.stringify({ plugins }))
+	const rules = path.join(repository, "blacklist.json")
+	await fs.writeFile(rules, JSON.stringify({ blockedPlugins: [] }))
+	const app = new PluginManager(profile, { ...options, installedDirectory, localPluginDirectories: [repository] })
+	t.after(() => app.close())
+	await app.init()
+	const download = t.mock.method(app.repositoryCatalog, "download")
+	await fs.writeFile(rules, "{}")
+	await assert.rejects(app.command("catalogUpdateAll"), /block list/)
+	assert.equal(download.mock.callCount(), 0)
+	await fs.writeFile(rules, JSON.stringify({ blockedPlugins: [{ id: "blocked", versions: ["2"], reason: "Withdrawn" }] }))
+	await assert.rejects(app.command("catalogUpdateAll"), /broken/)
+	assert.deepEqual(download.mock.calls.map(call => call.arguments[0].manifest.id), ["broken", "valid"])
+	assert.deepEqual(app.snapshot().plugins.map(plugin => plugin.version), ["1", "1", "2"])
+	assert.equal(app.snapshot().updatingAll, false)
+	assert.deepEqual(app.snapshot().jobs, [])
+})
+
 test("compatibility and advisories apply to local files, archives, catalog and already enabled plugins", async t => {
 	const { manager, root, catalog } = await workspace(t)
 	const source = path.join(root, "source")

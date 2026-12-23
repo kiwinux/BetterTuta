@@ -21,6 +21,41 @@ async function checkMenuPosition(trigger, popup) {
 	assert.ok(Math.min(right, left) < 2 && Math.min(above, below) <= 8, JSON.stringify({ anchor, bounds }))
 }
 
+async function verifyUpdateAll(page, manager, catalog) {
+	const button = manager.getByRole("button", { name: "Update all", exact: true })
+	assert.equal(await button.isDisabled(), true)
+	const ids = ["first", "second"]
+	const publish = async version => {
+		for (const id of ids) {
+			const directory = path.join(catalog, id)
+			await fs.mkdir(directory, { recursive: true })
+			await fs.writeFile(path.join(directory, "plugin.json"), JSON.stringify({ id, name: id, version, entries: { style: "theme.css" } }))
+			await fs.writeFile(path.join(directory, "theme.css"), "body { color: inherit }")
+		}
+	}
+	await publish("1")
+	await page.evaluate(async ids => {
+		await BetterTuta.request("catalogRefresh")
+		for (const id of ids) await BetterTuta.request("catalogInstall", { id })
+	}, ids)
+	await publish("2")
+	const search = manager.getByRole("searchbox")
+	await search.fill(ids[0])
+	await button.click()
+	const toast = manager.locator(".bt-job-toast:popover-open")
+	await toast.getByText("Updated (2)", { exact: true }).waitFor()
+	assert.deepEqual(await page.evaluate(() => BetterTuta.getSnapshot().plugins.map(p => [p.version, p.enabled])), [["2", false], ["2", false]])
+	assert.equal(await page.evaluate(() => BetterTuta.getSnapshot().autoUpdate), false)
+	await button.click()
+	await toast.getByText("No updates available.", { exact: true }).waitFor()
+	await search.fill("")
+	for (const id of ids) {
+		await page.evaluate(id => BetterTuta.request("remove", { id }), id)
+		await fs.rm(path.join(catalog, id), { recursive: true })
+	}
+	await page.evaluate(() => BetterTuta.request("catalogRefresh"))
+}
+
 async function verifyCatalog(page, manager) {
 	const menu = manager.getByRole("button", { name: "Menu", exact: true })
 	const popup = manager.getByRole("menu", { name: "Menu", exact: true })
@@ -397,7 +432,9 @@ export default [{
 			const { layout_size } = modules.get("src/ui/size.ts")
 			const { mailLocator } = modules.get("src/applications/mail-app/mailLocator.ts")
 			const header = await mailLocator.appHeaderAttrs()
-			const folders = new ViewColumn({ view: () => m("nav.fill-absolute.nav-bg", lang.get("settings_label")) }, 0, {
+			const folders = new ViewColumn({ view: () => m("nav.fill-absolute.nav-bg.flex.col.justify-between", [
+				lang.get("settings_label"), SettingsView.prototype._aboutThisSoftwareLink.call(settings),
+			]) }, 0, {
 				minWidth: layout_size.first_col_min_width, maxWidth: layout_size.first_col_max_width,
 			})
 			const content = new ViewColumn(betterTutaSettings.viewerCreator(), 1, { minWidth: 400, maxWidth: 600 })
@@ -467,6 +504,10 @@ export default [{
 	await manager.getByText("No plugins installed.", { exact: true }).waitFor()
 	assert.equal(await manager.locator(".environment .bettertuta-version").innerText(), "BetterTuta v" + pkg.version)
 	assert.equal(await manager.locator(".environment .tuta-version").innerText(), "Current Tuta version v" + buildInfo.tutaVersion)
+	const about = manager.getByRole("button", { name: "About", exact: true })
+	const versions = ["BetterTuta v" + pkg.version, "Tuta v" + buildInfo.tutaVersion]
+	assert.deepEqual(await about.locator(":scope > div").allTextContents(), [...versions, "About"])
+	assert.equal(await about.getAttribute("aria-description"), versions.join(", "))
 	const mainWindow = await app.browserWindow(page)
 	const originalSize = await mainWindow.evaluate(win => win.getContentSize())
 	for (const width of [500, 720, 1262, 1920, originalSize[0]]) {
@@ -492,6 +533,7 @@ export default [{
 		await checkMenuPosition(menu, manager.getByRole("menu", { name: "Menu", exact: true }))
 		await page.keyboard.press("Escape")
 	}
+	await verifyUpdateAll(page, manager, emptyCatalog)
 	await verifyCatalog(page, manager)
 	await app.evaluate(({ dialog }, manifest) => {
 		const nativePicker = dialog.showOpenDialog

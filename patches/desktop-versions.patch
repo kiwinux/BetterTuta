@@ -23,3 +23,23 @@ diff --git a/src/applications/common/gui/RenderLoginInfoLinks.ts b/src/applicati
  		),
  	)
  }
+diff --git a/src/applications/mail-app/settings/SettingsView.ts b/src/applications/mail-app/settings/SettingsView.ts
+--- a/src/applications/mail-app/settings/SettingsView.ts
++++ b/src/applications/mail-app/settings/SettingsView.ts
+@@ -946,5 +946,6 @@
+ 	_aboutThisSoftwareLink(): Children {
+ 		const label = lang.get("about_label")
+ 		const versionLabel = `Tuta v${env.versionNumber}`
++		const betterTutaVersion = (globalThis as any).BetterTuta?.getVersionLabels?.(lang.languageTag).betterTuta
+ 		return m(
+ 			"button.text-center.small.no-text-decoration",
+@@ -956,3 +957,3 @@
+ 				"aria-label": label,
+-				"aria-description": versionLabel,
++				"aria-description": betterTutaVersion ? [betterTutaVersion, versionLabel].join(", ") : versionLabel,
+ 				"aria-haspopup": "dialog",
+@@ -978,3 +979,4 @@
+ 			[
++				betterTutaVersion && m("", betterTutaVersion),
+ 				m("", versionLabel),
+ 				m(

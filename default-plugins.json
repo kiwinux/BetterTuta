@@ -1,6 +1,6 @@
 {
   "repository": "kiwinux/BetterTuta-Plugins",
-  "revision": "b005e9569c4cf06901e5c5786d017321845822f8",
+  "revision": "2ab10341a116390ec5b1d04242ef615eb7906dcb",
   "plugins": [
     { "id": "mail-text-editor-plus", "enabled": true },
     { "id": "screen-transitions", "enabled": true },

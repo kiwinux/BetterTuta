@@ -74,6 +74,15 @@ export function openManager(parent, runtime, language) {
 		oncreate: ({ dom }) => { dom.title = text.trust; dom.setAttribute("aria-description", text.trust) },
 	}) })
 	const pendingOperations = new Set()
+	const updateAll = find(".update-all")
+	m.mount(updateAll, { view() {
+		const state = runtime.getSnapshot()
+		return m(ui.SecondaryButton, {
+			label: lang.makeTranslation("updateAllPlugins", text.updateAll), width: "flex",
+			disabled: state.safeMode || !state.plugins.length || state.updatingAll || !!state.jobs.length || !!pendingOperations.size,
+			onclick: () => command("catalogUpdateAll"),
+		})
+	} })
 	let completedMessage = ""
 	let toastTimer
 	const menuActions = { restart: { run: () => command("restart") } }
@@ -264,6 +273,13 @@ export function openManager(parent, runtime, language) {
 				const pending = result.plugins.find(item => item.id === data.id)?.pendingUpdate
 				action = pending ? text.updateStaged : plugin?.installed ? text.updateDone : text.installDone
 			}
+			if (method === "catalogUpdateAll") {
+				const summary = []
+				if (result.updated) summary.push(text.updateDone + " (" + result.updated + ")")
+				if (result.staged) summary.push(text.updateStaged + " (" + result.staged + ")")
+				if (result.skipped) summary.push(text.updateSettingsOpen)
+				action = summary.join(" · ") || text.noUpdates
+			}
 			if (action) showCompletion(plugin ? displayTitle(plugin, locale) + " · " + action : action)
 		})
 	}
@@ -349,7 +365,7 @@ export function openManager(parent, runtime, language) {
 		}
 		panel.setAttribute("aria-labelledby", tabButtons[tab].id)
 		source.hidden = installed
-		const active = state.jobs.find(job => job.completed < job.total)
+		const active = state.jobs.find(job => !job.total || job.completed < job.total)
 		const jobs = new Map(state.jobs.map(job => [job.id, {
 			...job, phase: job.total && job.completed >= job.total ? "done" : job.id === active?.id ? "active" : "queued",
 		}]))
@@ -439,7 +455,7 @@ export function openManager(parent, runtime, language) {
 			apply.textContent = restart ? text.restartAction : text.reloadAction
 		}
 		const job = jobs.get((active ?? state.jobs.at(-1))?.id)
-		const pendingLabel = [...pendingOperations].at(-1)?.pending
+		const pendingLabel = state.updatingAll && !job ? text.refreshingList : [...pendingOperations].at(-1)?.pending
 		const label = pendingLabel || (!job && completedMessage)
 		if (label) {
 			progress.hidden = !pendingLabel
@@ -451,8 +467,10 @@ export function openManager(parent, runtime, language) {
 			progress.hidden = false
 			toastLabel.textContent = (records.has(job.id) ? displayTitle(records.get(job.id), locale) : job.name) + " · " + transferLabel(job, text)
 			toastCount.textContent = "(" + job.position + "/" + job.count + ")"
-			progress.max = job.total || 1
-			progress.value = job.completed
+			if (job.total) {
+				progress.max = job.total
+				progress.value = job.completed
+			} else progress.removeAttribute("value")
 			progress.ariaLabel = text.progress
 		}
 		if (label || job) {
@@ -474,7 +492,7 @@ export function openManager(parent, runtime, language) {
 		clearTimeout(toastTimer)
 		unsubscribe()
 		for (const row of rows.values()) row.dispose()
-		for (const host of [install, searchHost, ...filters]) m.mount(host, null)
+		for (const host of [install, updateAll, searchHost, ...filters]) m.mount(host, null)
 		detail.dispose()
 		root.remove()
 	}

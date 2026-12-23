@@ -14,7 +14,7 @@ Choose a package from the [download table](../README.md#getting-started). [Verif
 | macOS, Intel or Apple silicon | Open the Universal DMG. Copy the app to a writable location such as `~/Applications`, eject the image and open the installed copy. |
 | Linux x64 or ARM64 | Choose the matching AppImage. Save it in a writable directory, allow execution in the file properties and launch it. The x64 filename uses `x86_64`. |
 
-The login screen and **Settings → BetterTuta** show two version numbers. **BetterTuta** identifies the package you installed. **Current Tuta version** identifies the underlying desktop client. Plugin compatibility uses the second number.
+The login screen, the settings sidebar above **About**, and **Settings → BetterTuta** show two version numbers. **BetterTuta** identifies the package you installed. **Tuta** identifies the underlying desktop client. Plugins use the Tuta version to check compatibility.
 
 ## Display language
 
@@ -78,7 +78,9 @@ If a change conflicts with another window or process, **Reload latest state** di
 
 ## Update plugins
 
-Choose **Menu → Refresh plugin list**. Select **Update** on a plugin with a newer version. To let the manager install eligible updates, turn on **Menu → Automatically update plugins**. Automatic updates wait while that plugin’s settings window is open.
+In **Settings → BetterTuta**, choose **Update all** to refresh the catalog and update all eligible installed plugins, including disabled plugins and those hidden by filters. If a plugin’s settings are open, save your changes, close the settings window and choose **Update all** again.
+
+To update just one plugin, choose **Menu → Refresh plugin list**, then select **Update** next to the plugin. For automatic updates, turn on **Menu → Automatically update plugins**. Automatic updates wait while that plugin’s settings window is open.
 
 When a plugin updates, BetterTuta keeps its settings and remembers whether it was enabled. A live update stops the old code before replacing it. If you see **Reload app** or **Restart app**, the installed version remains available until that action takes effect. Save drafts before reloading.
 

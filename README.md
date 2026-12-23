@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  BetterTuta’s plugin loader works a bit like Tampermonkey for websites. It lets plugins customize Tuta Desktop without requiring changes to Tuta’s source code.
+  BetterTuta adds a plugin layer on top of Tuta Desktop so you can customize the app without editing Tuta’s original source code.
 </p>
 
 <p align="center">
